@@ -195,6 +195,7 @@ fun MarkdownPreview(
                                         style = MaterialTheme.typography.bodyLarge.copy(
                                             fontSize = 15.sp,
                                             lineHeight = 27.sp,
+                                            textAlign = TextAlign.Start,
                                             textDirection = lineTextDirection(line),
                                         ),
                                         color = UpgradeColors.TextMuted,
@@ -213,30 +214,36 @@ fun MarkdownPreview(
                         border = androidx.compose.foundation.BorderStroke(1.dp, UpgradeColors.Border),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                            if (!block.language.isNullOrBlank()) {
-                                Text(
-                                    text = block.language,
-                                    style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
-                                    color = UpgradeColors.TextMuted,
-                                    modifier = Modifier.padding(bottom = 4.dp),
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                            ) {
-                                Text(
-                                    text = block.code,
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 13.sp,
-                                        lineHeight = 21.sp,
-                                        textDirection = TextDirection.Ltr,
-                                    ),
-                                    color = UpgradeColors.Text,
-                                )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                                if (!block.language.isNullOrBlank()) {
+                                    Text(
+                                        text = block.language,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            textAlign = TextAlign.Start,
+                                            textDirection = TextDirection.Ltr,
+                                        ),
+                                        color = UpgradeColors.TextMuted,
+                                        modifier = Modifier.padding(bottom = 4.dp),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                ) {
+                                    Text(
+                                        text = block.code,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 13.sp,
+                                            lineHeight = 21.sp,
+                                            textAlign = TextAlign.Start,
+                                            textDirection = TextDirection.Ltr,
+                                        ),
+                                        color = UpgradeColors.Text,
+                                    )
+                                }
                             }
                         }
                     }
@@ -279,16 +286,23 @@ private fun DirectionalLines(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         text.split('\n').forEach { line ->
-            Text(
-                text = parseInlineMarkdown(line),
-                style = style.copy(
-                    color = color,
-                    textDecoration = textDecoration,
-                    textAlign = TextAlign.Start,
-                    textDirection = lineTextDirection(line),
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            val lineDirection = lineTextDirection(line)
+            val layoutDirection = when (lineDirection) {
+                TextDirection.Ltr -> LayoutDirection.Ltr
+                else -> LayoutDirection.Rtl
+            }
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                Text(
+                    text = parseInlineMarkdown(line),
+                    style = style.copy(
+                        color = color,
+                        textDecoration = textDecoration,
+                        textAlign = TextAlign.Start,
+                        textDirection = lineDirection,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

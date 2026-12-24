@@ -52,6 +52,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -232,6 +233,13 @@ fun ObsidianEditor(
                     EditorLineKind.CODE, EditorLineKind.FENCE -> TextDirection.Ltr
                     else -> lineTextDirection(parsed.content, fallback = LineDirection.RTL)
                 }
+                // The field layout direction must match the line direction too, so a
+                // short English line is placed at the left edge of the full-width field
+                // and not at the right (start) edge of the RTL app.
+                val lineLayoutDirection = when (direction) {
+                    TextDirection.Ltr -> LayoutDirection.Ltr
+                    else -> LayoutDirection.Rtl
+                }
                 val contentSelection = if (index == activeLine) {
                     val start = (value.selection.min - lineStart - prefixLength).coerceIn(0, parsed.content.length)
                     val end = (value.selection.max - lineStart - prefixLength).coerceIn(0, parsed.content.length)
@@ -259,6 +267,7 @@ fun ObsidianEditor(
                         }
                     }
 
+                CompositionLocalProvider(LocalLayoutDirection provides lineLayoutDirection) {
                 when (parsed.kind) {
                     EditorLineKind.HEADING -> {
                         val style = when (parsed.headingLevel) {
@@ -271,7 +280,11 @@ fun ObsidianEditor(
                             value = TextFieldValue(parsed.content, contentSelection),
                             onValueChange = onContentChange,
                             modifier = baseModifier.fillMaxWidth(),
-                            textStyle = style.copy(color = UpgradeColors.Text, textDirection = direction),
+                            textStyle = style.copy(
+                                color = UpgradeColors.Text,
+                                textAlign = TextAlign.Start,
+                                textDirection = direction,
+                            ),
                         )
                     }
 
@@ -285,6 +298,7 @@ fun ObsidianEditor(
                                 fontSize = 12.sp,
                                 lineHeight = 20.sp,
                                 color = UpgradeColors.TextMuted,
+                                textAlign = TextAlign.Start,
                                 textDirection = TextDirection.Ltr,
                             ),
                         )
@@ -307,6 +321,7 @@ fun ObsidianEditor(
                                         fontSize = 13.sp,
                                         lineHeight = 21.sp,
                                         color = UpgradeColors.Text,
+                                        textAlign = TextAlign.Start,
                                         textDirection = TextDirection.Ltr,
                                     ),
                                 )
@@ -315,100 +330,94 @@ fun ObsidianEditor(
                     }
 
                     EditorLineKind.QUOTE -> {
-                        val layoutDirection = if (direction == TextDirection.Rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-                        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                            Row(
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Min),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(IntrinsicSize.Min),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(3.dp)
-                                        .fillMaxHeight()
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(Color(0xFF58A6FF).copy(alpha = 0.7f)),
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                EditorField(
-                                    value = TextFieldValue(parsed.content, contentSelection),
-                                    onValueChange = onContentChange,
-                                    modifier = baseModifier.weight(1f),
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                        fontSize = 15.sp,
-                                        lineHeight = 27.sp,
-                                        color = UpgradeColors.TextMuted,
-                                        textDirection = direction,
-                                    ),
-                                )
-                            }
+                                    .width(3.dp)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(2.dp))
+                                    .background(Color(0xFF58A6FF).copy(alpha = 0.7f)),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            EditorField(
+                                value = TextFieldValue(parsed.content, contentSelection),
+                                onValueChange = onContentChange,
+                                modifier = baseModifier.weight(1f),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 15.sp,
+                                    lineHeight = 27.sp,
+                                    color = UpgradeColors.TextMuted,
+                                    textAlign = TextAlign.Start,
+                                    textDirection = direction,
+                                ),
+                            )
                         }
                     }
 
                     EditorLineKind.CHECKBOX -> {
-                        val layoutDirection = if (direction == TextDirection.Rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-                        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Checkbox(
-                                    checked = parsed.checked,
-                                    onCheckedChange = { toggleCheckbox(index, parsed) },
-                                    colors = CheckboxDefaults.colors(
-                                        checkedColor = UpgradeColors.Blue,
-                                        checkmarkColor = UpgradeColors.Background,
-                                        uncheckedColor = UpgradeColors.TextMuted,
-                                    ),
-                                    modifier = Modifier.semantics {
-                                        contentDescription = if (parsed.checked) "انجام‌شده" else "انجام‌نشده"
-                                    },
-                                )
-                                EditorField(
-                                    value = TextFieldValue(parsed.content, contentSelection),
-                                    onValueChange = onContentChange,
-                                    modifier = baseModifier.weight(1f).padding(top = 10.dp),
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                        fontSize = 15.sp,
-                                        lineHeight = 27.sp,
-                                        color = if (parsed.checked) UpgradeColors.TextMuted else UpgradeColors.Text,
-                                        textDecoration = if (parsed.checked) TextDecoration.LineThrough else null,
-                                        textDirection = direction,
-                                    ),
-                                )
-                            }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Checkbox(
+                                checked = parsed.checked,
+                                onCheckedChange = { toggleCheckbox(index, parsed) },
+                                colors = CheckboxDefaults.colors(
+                                    checkedColor = UpgradeColors.Blue,
+                                    checkmarkColor = UpgradeColors.Background,
+                                    uncheckedColor = UpgradeColors.TextMuted,
+                                ),
+                                modifier = Modifier.semantics {
+                                    contentDescription = if (parsed.checked) "انجام‌شده" else "انجام‌نشده"
+                                },
+                            )
+                            EditorField(
+                                value = TextFieldValue(parsed.content, contentSelection),
+                                onValueChange = onContentChange,
+                                modifier = baseModifier.weight(1f).padding(top = 10.dp),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 15.sp,
+                                    lineHeight = 27.sp,
+                                    color = if (parsed.checked) UpgradeColors.TextMuted else UpgradeColors.Text,
+                                    textDecoration = if (parsed.checked) TextDecoration.LineThrough else null,
+                                    textAlign = TextAlign.Start,
+                                    textDirection = direction,
+                                ),
+                            )
                         }
                     }
 
                     EditorLineKind.BULLET, EditorLineKind.ORDERED -> {
-                        val layoutDirection = if (direction == TextDirection.Rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
-                        CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Text(
-                                    text = parsed.marker,
-                                    style = MaterialTheme.typography.bodyLarge.copy(
-                                        fontSize = 15.sp,
-                                        lineHeight = 27.sp,
-                                    ),
-                                    color = UpgradeColors.Blue,
-                                    modifier = Modifier.padding(start = 8.dp, end = 8.dp),
-                                )
-                                EditorField(
-                                    value = TextFieldValue(parsed.content, contentSelection),
-                                    onValueChange = onContentChange,
-                                    modifier = baseModifier.weight(1f),
-                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
-                                        fontSize = 15.sp,
-                                        lineHeight = 27.sp,
-                                        color = UpgradeColors.Text,
-                                        textDirection = direction,
-                                    ),
-                                )
-                            }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Text(
+                                text = parsed.marker,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 15.sp,
+                                    lineHeight = 27.sp,
+                                ),
+                                color = UpgradeColors.Blue,
+                                modifier = Modifier.padding(start = 8.dp, end = 8.dp),
+                            )
+                            EditorField(
+                                value = TextFieldValue(parsed.content, contentSelection),
+                                onValueChange = onContentChange,
+                                modifier = baseModifier.weight(1f),
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    fontSize = 15.sp,
+                                    lineHeight = 27.sp,
+                                    color = UpgradeColors.Text,
+                                    textAlign = TextAlign.Start,
+                                    textDirection = direction,
+                                ),
+                            )
                         }
                     }
 
@@ -424,11 +433,13 @@ fun ObsidianEditor(
                                 fontSize = 15.sp,
                                 lineHeight = 27.sp,
                                 color = UpgradeColors.Text,
+                                textAlign = TextAlign.Start,
                                 textDirection = direction,
                             ),
                             placeholder = if (isOnlyLine && parsed.content.isEmpty()) placeholder else null,
                         )
                     }
+                }
                 }
             }
         }
