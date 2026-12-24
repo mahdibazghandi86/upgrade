@@ -49,6 +49,7 @@ data class TaskEntity(
     val projectId: Long? = null,
     val stageId: Long? = null,
     val report: String? = null,
+    val reportRequired: Boolean = false,
     val completedAtMillis: Long? = null,
     val sortOrder: Int = 0,
     @Embedded(prefix = "recurrence_") val recurrence: TaskRecurrence = TaskRecurrence(),

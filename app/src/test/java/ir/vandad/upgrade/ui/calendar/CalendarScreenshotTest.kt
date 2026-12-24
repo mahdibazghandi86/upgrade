@@ -51,10 +51,10 @@ class CalendarScreenshotTest {
                     onGoToToday = { },
                     onSelectDate = { },
                     onOpenDay = { },
-                    onToggleTask = { _, _ -> },
+                    onToggleTask = { _, _, _ -> },
+                    onSaveTask = { _, _ -> },
                     onDeleteTask = { },
                     onRestoreTask = { },
-                    onAddTask = { _, _, _, _ -> },
                 )
             }
         }

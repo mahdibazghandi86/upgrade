@@ -48,10 +48,10 @@ class ProjectDetailScreenshotTest {
                 ProjectDetailScreen(
                     state = sampleState(),
                     onBack = { },
-                    onToggleTask = { _, _ -> },
+                    onToggleTask = { _, _, _ -> },
+                    onSaveTask = { _, _ -> },
                     onDeleteTask = { },
                     onRestoreTask = { },
-                    onAddTask = { _, _, _, _ -> },
                     onAddStage = { },
                     onEditStage = { _, _ -> },
                     onDeleteStage = { },

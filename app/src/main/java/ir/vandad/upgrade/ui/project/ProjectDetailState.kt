@@ -19,5 +19,7 @@ data class ProjectDetailUiState(
     val progress: ProjectProgress = ProjectProgress(0, 0, 0, emptyList()),
     val stages: List<StageWithTasks> = emptyList(),
     val unstagedTasks: List<TaskEntity> = emptyList(),
+    val projects: List<ProjectEntity> = emptyList(),
+    val allStages: List<StageEntity> = emptyList(),
     val today: LocalDate = LocalDate.now(),
 )

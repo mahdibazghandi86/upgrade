@@ -34,7 +34,7 @@ data class TaskRecurrence(
     /**
      * First date of the next occurrence after [after].
      * For WEEKLY and MONTHLY the weekday/day of month comes from [anchor].
-     * Returns null when the rule is NONE or the next date is after the end date.
+     * Returns null when the rule is NONE, no weekday is selected, or the next date is after the end date.
      */
     fun nextDate(anchor: LocalDate, after: LocalDate): LocalDate? {
         if (type == RecurrenceType.NONE) return null
@@ -48,16 +48,26 @@ data class TaskRecurrence(
                 candidate.withDayOfMonth(day)
             }
             RecurrenceType.WEEKLY_DAYS -> {
+                if (weekdaysMask == 0) return null
                 var candidate = after.plusDays(1)
                 while ((weekdaysMask and weekdayBit(candidate.dayOfWeek)) == 0) {
                     candidate = candidate.plusDays(1)
-                    if (weekdaysMask == 0) return null
                 }
                 candidate
             }
         }
         if (endEpochDay != null && next.toEpochDay() > endEpochDay) return null
         return next
+    }
+
+    /**
+     * Next occurrence created when a recurring task is completed on [completedOn].
+     * The search starts after the later of the task date ([anchor]) and [completedOn],
+     * so a late completion never creates an occurrence in the past.
+     */
+    fun nextOccurrence(anchor: LocalDate, completedOn: LocalDate): LocalDate? {
+        val after = if (completedOn.isAfter(anchor)) completedOn else anchor
+        return nextDate(anchor, after)
     }
 }
 

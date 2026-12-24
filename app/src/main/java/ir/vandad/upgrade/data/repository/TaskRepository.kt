@@ -14,7 +14,8 @@ import java.time.LocalDate
 
 /**
  * Tasks and completion. Completing or re-opening a task also updates the
- * activity entry of the current day.
+ * activity entry of the current day. Completing a recurring task creates
+ * the next occurrence, and the report text is stored on the task.
  */
 class TaskRepository(
     private val database: UpgradeDatabase,
@@ -47,6 +48,7 @@ class TaskRepository(
         projectId: Long? = null,
         stageId: Long? = null,
         report: String? = null,
+        reportRequired: Boolean = false,
         sortOrder: Int = 0,
         recurrence: TaskRecurrence = TaskRecurrence(),
     ): Long {
@@ -61,6 +63,7 @@ class TaskRepository(
                 projectId = projectId,
                 stageId = stageId,
                 report = report,
+                reportRequired = reportRequired,
                 sortOrder = sortOrder,
                 recurrence = recurrence,
                 createdAt = time,
@@ -77,22 +80,56 @@ class TaskRepository(
         taskDao.updateSortOrder(taskId, sortOrder, now())
     }
 
-    /** Marks a task done or not done, and updates today's activity count. */
-    suspend fun setCompleted(taskId: Long, completed: Boolean) {
+    /**
+     * Marks a task done or not done, and updates today's activity count.
+     * When [report] is given for a completed task, it is saved in the task.
+     * A completed recurring task gets a new open task for its next date.
+     */
+    suspend fun setCompleted(taskId: Long, completed: Boolean, report: String? = null) {
         val time = now()
         database.withTransaction {
             val task = taskDao.getById(taskId) ?: return@withTransaction
             if (task.isCompleted == completed) return@withTransaction
 
-            taskDao.setCompleted(
-                id = taskId,
-                completed = completed,
-                completedAt = if (completed) time else null,
-                now = time,
-            )
             if (completed) {
+                val reportText = report?.trim()?.takeIf { it.isNotEmpty() }
+                taskDao.update(
+                    task.copy(
+                        isCompleted = true,
+                        completedAtMillis = time,
+                        report = reportText ?: task.report,
+                        updatedAt = time,
+                    ),
+                )
                 adjustActivity(today().toEpochDay(), +1, time)
+
+                val anchorEpochDay = task.dueDateEpochDay
+                if (anchorEpochDay != null && task.recurrence.type != ir.vandad.upgrade.data.model.RecurrenceType.NONE) {
+                    val anchor = LocalDate.ofEpochDay(anchorEpochDay)
+                    val nextDate = task.recurrence.nextOccurrence(anchor, today())
+                    if (nextDate != null) {
+                        val shiftMillis = (nextDate.toEpochDay() - anchorEpochDay) * MILLIS_PER_DAY
+                        taskDao.insert(
+                            task.copy(
+                                id = 0,
+                                dueDateEpochDay = nextDate.toEpochDay(),
+                                reminderAtMillis = task.reminderAtMillis?.plus(shiftMillis),
+                                isCompleted = false,
+                                completedAtMillis = null,
+                                report = null,
+                                createdAt = time,
+                                updatedAt = time,
+                            ),
+                        )
+                    }
+                }
             } else {
+                taskDao.setCompleted(
+                    id = taskId,
+                    completed = false,
+                    completedAt = null,
+                    now = time,
+                )
                 val completedDay = task.completedAtMillis?.let { it.millisToLocalDate().toEpochDay() }
                 if (completedDay != null) adjustActivity(completedDay, -1, time)
             }
@@ -136,5 +173,9 @@ class TaskRepository(
 
     suspend fun hardDeleteTask(taskId: Long) {
         taskDao.hardDelete(taskId)
+    }
+
+    private companion object {
+        const val MILLIS_PER_DAY = 86_400_000L
     }
 }

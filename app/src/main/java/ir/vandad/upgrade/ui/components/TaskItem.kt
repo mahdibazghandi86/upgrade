@@ -18,7 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -40,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ir.vandad.upgrade.data.local.entity.TaskEntity
 import ir.vandad.upgrade.data.model.Priority
+import ir.vandad.upgrade.data.model.RecurrenceType
 import ir.vandad.upgrade.ui.theme.UpgradeColors
 import ir.vandad.upgrade.util.epochDayToLocalDate
 import ir.vandad.upgrade.util.toJalali
@@ -96,6 +100,7 @@ fun TaskItem(
     onToggle: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    onEdit: (() -> Unit)? = null,
     showProjectLabel: (@Composable () -> Unit)? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -176,6 +181,23 @@ fun TaskItem(
                         color = if (overdue) UpgradeColors.Red else UpgradeColors.TextMuted,
                     )
                 }
+                if (task.recurrence.type != RecurrenceType.NONE) {
+                    Icon(
+                        imageVector = Icons.Rounded.Repeat,
+                        contentDescription = "تکرار دارد",
+                        tint = UpgradeColors.TextMuted,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+                if (task.reportRequired || !task.report.isNullOrBlank()) {
+                    val hasReport = !task.report.isNullOrBlank()
+                    Icon(
+                        imageVector = Icons.Rounded.Flag,
+                        contentDescription = if (hasReport) "گزارش ثبت شده" else "گزارش لازم دارد",
+                        tint = if (hasReport) UpgradeColors.Green else UpgradeColors.TextMuted,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
                 showProjectLabel?.invoke()
             }
         }
@@ -196,6 +218,16 @@ fun TaskItem(
                 onDismissRequest = { menuExpanded = false },
                 containerColor = UpgradeColors.Surface,
             ) {
+                if (onEdit != null) {
+                    DropdownMenuItem(
+                        text = { Text("ویرایش") },
+                        leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
+                        onClick = {
+                            menuExpanded = false
+                            onEdit()
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text("حذف", color = UpgradeColors.Red) },
                     leadingIcon = {

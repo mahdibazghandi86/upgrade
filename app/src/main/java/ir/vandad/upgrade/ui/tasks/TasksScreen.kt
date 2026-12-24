@@ -24,7 +24,9 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +40,7 @@ import ir.vandad.upgrade.data.local.entity.ProjectEntity
 import ir.vandad.upgrade.data.local.entity.TaskEntity
 import ir.vandad.upgrade.ui.components.ChoiceChip
 import ir.vandad.upgrade.ui.components.TaskItem
+import ir.vandad.upgrade.ui.components.TaskReportDialog
 import ir.vandad.upgrade.ui.dashboard.DashboardCard
 import ir.vandad.upgrade.ui.theme.UpgradeColors
 import ir.vandad.upgrade.util.toPersianDigits
@@ -61,13 +64,22 @@ fun TasksRoute() {
 fun TasksScreen(
     state: TasksUiState,
     onFilterChange: (TaskFilter) -> Unit,
-    onToggleTask: (TaskEntity, Boolean) -> Unit,
+    onToggleTask: (TaskEntity, Boolean, String?) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
     onRestoreTask: (TaskEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var reportTaskTarget by remember { mutableStateOf<TaskEntity?>(null) }
+
+    fun requestToggle(task: TaskEntity) {
+        if (!task.isCompleted && task.reportRequired) {
+            reportTaskTarget = task
+        } else {
+            onToggleTask(task, !task.isCompleted, null)
+        }
+    }
 
     fun deleteTask(task: TaskEntity) {
         onDeleteTask(task)
@@ -171,7 +183,7 @@ fun TasksScreen(
                                 TaskItem(
                                     task = task,
                                     today = state.today,
-                                    onToggle = { onToggleTask(task, !task.isCompleted) },
+                                    onToggle = { requestToggle(task) },
                                     onDelete = { deleteTask(task) },
                                     showProjectLabel = if (project == null) {
                                         null
@@ -191,6 +203,17 @@ fun TasksScreen(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(12.dp),
+        )
+    }
+
+    reportTaskTarget?.let { task ->
+        TaskReportDialog(
+            taskTitle = task.title,
+            onDismiss = { reportTaskTarget = null },
+            onSubmit = { report ->
+                onToggleTask(task, true, report)
+                reportTaskTarget = null
+            },
         )
     }
 }

@@ -58,8 +58,8 @@ class TasksViewModel(
         filter.value = value
     }
 
-    fun toggleTask(task: TaskEntity, completed: Boolean) {
-        viewModelScope.launch { taskRepository.setCompleted(task.id, completed) }
+    fun toggleTask(task: TaskEntity, completed: Boolean, report: String? = null) {
+        viewModelScope.launch { taskRepository.setCompleted(task.id, completed, report) }
     }
 
     fun deleteTask(task: TaskEntity) {

@@ -9,13 +9,13 @@ import ir.vandad.upgrade.UpgradeApplication
 import ir.vandad.upgrade.data.local.entity.ProjectEntity
 import ir.vandad.upgrade.data.local.entity.StageEntity
 import ir.vandad.upgrade.data.local.entity.TaskEntity
-import ir.vandad.upgrade.data.model.Priority
 import ir.vandad.upgrade.data.model.ProgressStyle
 import ir.vandad.upgrade.data.repository.ProjectRepository
 import ir.vandad.upgrade.data.repository.TaskRepository
 import ir.vandad.upgrade.domain.ProjectProgressCalculator
 import ir.vandad.upgrade.domain.StageProgress
 import ir.vandad.upgrade.domain.reorderStages
+import ir.vandad.upgrade.ui.components.TaskFormData
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -35,10 +35,12 @@ class ProjectDetailViewModel(
     val uiState: StateFlow<ProjectDetailUiState> = combine(
         projectRepository.observeProject(projectId),
         projectRepository.observeStages(projectId),
+        projectRepository.observeProjects(),
+        projectRepository.observeAllStages(),
         taskRepository.observeByProject(projectId),
-    ) { project, stages, tasks ->
+    ) { project, stages, projects, allStages, tasks ->
         if (project == null) {
-            ProjectDetailUiState(isLoading = false)
+            ProjectDetailUiState(isLoading = false, projects = projects, allStages = allStages)
         } else {
             val progress = ProjectProgressCalculator.calculate(projectId, stages, tasks)
             val sortedStages = stages.sortedWith(compareBy({ it.sortOrder }, { it.createdAt }))
@@ -63,6 +65,8 @@ class ProjectDetailViewModel(
                 progress = progress,
                 stages = stageItems,
                 unstagedTasks = unstaged,
+                projects = projects,
+                allStages = allStages,
                 today = today(),
             )
         }
@@ -72,8 +76,41 @@ class ProjectDetailViewModel(
         initialValue = ProjectDetailUiState(),
     )
 
-    fun toggleTask(task: TaskEntity, completed: Boolean) {
-        viewModelScope.launch { taskRepository.setCompleted(task.id, completed) }
+    fun toggleTask(task: TaskEntity, completed: Boolean, report: String? = null) {
+        viewModelScope.launch { taskRepository.setCompleted(task.id, completed, report) }
+    }
+
+    fun saveTask(existing: TaskEntity?, form: TaskFormData) {
+        viewModelScope.launch {
+            if (existing == null) {
+                val allTasks = uiState.value.stages.flatMap { it.tasks } + uiState.value.unstagedTasks
+                val nextOrder = (allTasks.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                taskRepository.addTask(
+                    title = form.title,
+                    description = form.description,
+                    dueDate = form.dueDate,
+                    priority = form.priority,
+                    projectId = form.projectId,
+                    stageId = form.stageId,
+                    reportRequired = form.reportRequired,
+                    sortOrder = nextOrder,
+                    recurrence = form.recurrence,
+                )
+            } else {
+                taskRepository.updateTask(
+                    existing.copy(
+                        title = form.title,
+                        description = form.description,
+                        dueDateEpochDay = form.dueDate?.toEpochDay(),
+                        priority = form.priority,
+                        projectId = form.projectId,
+                        stageId = form.stageId,
+                        recurrence = form.recurrence,
+                        reportRequired = form.reportRequired,
+                    ),
+                )
+            }
+        }
     }
 
     fun deleteTask(task: TaskEntity) {
@@ -82,21 +119,6 @@ class ProjectDetailViewModel(
 
     fun restoreTask(task: TaskEntity) {
         viewModelScope.launch { taskRepository.restoreTask(task.id) }
-    }
-
-    fun addTask(title: String, stageId: Long?, priority: Priority, dueDate: LocalDate?) {
-        viewModelScope.launch {
-            val allTasks = uiState.value.stages.flatMap { it.tasks } + uiState.value.unstagedTasks
-            val nextOrder = (allTasks.maxOfOrNull { it.sortOrder } ?: -1) + 1
-            taskRepository.addTask(
-                title = title.trim(),
-                dueDate = dueDate,
-                priority = priority,
-                projectId = projectId,
-                stageId = stageId,
-                sortOrder = nextOrder,
-            )
-        }
     }
 
     fun addStage(title: String) {

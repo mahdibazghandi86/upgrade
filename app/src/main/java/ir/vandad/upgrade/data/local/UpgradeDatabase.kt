@@ -3,6 +3,8 @@ package ir.vandad.upgrade.data.local
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import ir.vandad.upgrade.data.local.dao.ActivityDao
 import ir.vandad.upgrade.data.local.dao.AttachmentDao
 import ir.vandad.upgrade.data.local.dao.DailyNoteDao
@@ -25,7 +27,7 @@ import ir.vandad.upgrade.data.local.entity.TaskEntity
         AttachmentEntity::class,
         ActivityEntryEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -39,5 +41,12 @@ abstract class UpgradeDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "upgrade.db"
+
+        /** Adds the report-required switch of a task. No data is removed. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN reportRequired INTEGER NOT NULL DEFAULT 0")
+            }
+        }
     }
 }

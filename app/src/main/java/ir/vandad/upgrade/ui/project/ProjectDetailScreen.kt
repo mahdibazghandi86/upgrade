@@ -64,9 +64,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.vandad.upgrade.data.local.entity.ProjectEntity
 import ir.vandad.upgrade.data.local.entity.StageEntity
 import ir.vandad.upgrade.data.local.entity.TaskEntity
-import ir.vandad.upgrade.data.model.Priority
 import ir.vandad.upgrade.data.model.ProgressStyle
+import ir.vandad.upgrade.ui.components.TaskEditorDialog
+import ir.vandad.upgrade.ui.components.TaskFormData
 import ir.vandad.upgrade.ui.components.TaskItem
+import ir.vandad.upgrade.ui.components.TaskReportDialog
 import ir.vandad.upgrade.ui.dashboard.DeleteProjectDialog
 import ir.vandad.upgrade.ui.dashboard.DashboardCard
 import ir.vandad.upgrade.ui.dashboard.ProjectEditorDialog
@@ -90,9 +92,9 @@ fun ProjectDetailRoute(
         state = state,
         onBack = onBack,
         onToggleTask = viewModel::toggleTask,
+        onSaveTask = viewModel::saveTask,
         onDeleteTask = viewModel::deleteTask,
         onRestoreTask = viewModel::restoreTask,
-        onAddTask = viewModel::addTask,
         onAddStage = viewModel::addStage,
         onEditStage = viewModel::updateStage,
         onDeleteStage = viewModel::deleteStage,
@@ -110,10 +112,10 @@ fun ProjectDetailRoute(
 fun ProjectDetailScreen(
     state: ProjectDetailUiState,
     onBack: () -> Unit,
-    onToggleTask: (TaskEntity, Boolean) -> Unit,
+    onToggleTask: (TaskEntity, Boolean, String?) -> Unit,
+    onSaveTask: (TaskEntity?, TaskFormData) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
     onRestoreTask: (TaskEntity) -> Unit,
-    onAddTask: (title: String, stageId: Long?, priority: Priority, dueDate: LocalDate?) -> Unit,
     onAddStage: (String) -> Unit,
     onEditStage: (StageEntity, String) -> Unit,
     onDeleteStage: (StageEntity) -> Unit,
@@ -129,10 +131,20 @@ fun ProjectDetailScreen(
     var showEditProject by remember { mutableStateOf(false) }
     var showDeleteProject by remember { mutableStateOf(false) }
     var showAddTask by remember { mutableStateOf(false) }
+    var editTaskTarget by remember { mutableStateOf<TaskEntity?>(null) }
+    var reportTaskTarget by remember { mutableStateOf<TaskEntity?>(null) }
     var showAddStage by remember { mutableStateOf(false) }
     var editStageTarget by remember { mutableStateOf<StageEntity?>(null) }
     var deleteStageTarget by remember { mutableStateOf<StageEntity?>(null) }
     var headerMenuExpanded by remember { mutableStateOf(false) }
+
+    fun requestToggle(task: TaskEntity) {
+        if (!task.isCompleted && task.reportRequired) {
+            reportTaskTarget = task
+        } else {
+            onToggleTask(task, !task.isCompleted, null)
+        }
+    }
 
     fun deleteTask(task: TaskEntity) {
         onDeleteTask(task)
@@ -321,9 +333,8 @@ fun ProjectDetailScreen(
                         canMoveUp = index > 0,
                         canMoveDown = index < state.stages.lastIndex,
                         today = state.today,
-                        onToggleTask = { task ->
-                            onToggleTask(task, !task.isCompleted)
-                        },
+                        onToggleTask = ::requestToggle,
+                        onEditTask = { task -> editTaskTarget = task },
                         onDeleteTask = ::deleteTask,
                         onMoveUp = { onMoveStage(stageItem.stage, true) },
                         onMoveDown = { onMoveStage(stageItem.stage, false) },
@@ -348,7 +359,8 @@ fun ProjectDetailScreen(
                                     TaskItem(
                                         task = task,
                                         today = state.today,
-                                        onToggle = { onToggleTask(task, !task.isCompleted) },
+                                        onToggle = { requestToggle(task) },
+                                        onEdit = { editTaskTarget = task },
                                         onDelete = { deleteTask(task) },
                                     )
                                 }
@@ -383,14 +395,42 @@ fun ProjectDetailScreen(
         )
     }
 
-    if (project != null && showAddTask) {
-        AddTaskDialog(
-            stages = state.stages.map { it.stage },
+    if (project != null && (showAddTask || editTaskTarget != null)) {
+        val editing = editTaskTarget
+        TaskEditorDialog(
+            initial = editing,
+            projects = state.projects,
+            stages = state.allStages,
             today = state.today,
-            onDismiss = { showAddTask = false },
-            onConfirm = { title, stageId, priority, dueDate ->
-                onAddTask(title, stageId, priority, dueDate)
+            initialProjectId = project.id,
+            initialDate = state.today,
+            onDismiss = {
                 showAddTask = false
+                editTaskTarget = null
+            },
+            onSave = { form ->
+                onSaveTask(editing, form)
+                showAddTask = false
+                editTaskTarget = null
+            },
+            onDelete = if (editing != null) {
+                { task ->
+                    editTaskTarget = null
+                    deleteTask(task)
+                }
+            } else {
+                null
+            },
+        )
+    }
+
+    reportTaskTarget?.let { task ->
+        TaskReportDialog(
+            taskTitle = task.title,
+            onDismiss = { reportTaskTarget = null },
+            onSubmit = { report ->
+                onToggleTask(task, true, report)
+                reportTaskTarget = null
             },
         )
     }
@@ -534,6 +574,7 @@ private fun StageCard(
     canMoveDown: Boolean,
     today: LocalDate,
     onToggleTask: (TaskEntity) -> Unit,
+    onEditTask: (TaskEntity) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
@@ -666,6 +707,7 @@ private fun StageCard(
                         task = task,
                         today = today,
                         onToggle = { onToggleTask(task) },
+                        onEdit = { onEditTask(task) },
                         onDelete = { onDeleteTask(task) },
                     )
                 }

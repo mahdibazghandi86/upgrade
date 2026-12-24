@@ -7,32 +7,21 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ir.vandad.upgrade.UpgradeApplication
 import ir.vandad.upgrade.data.local.entity.ProjectEntity
+import ir.vandad.upgrade.data.local.entity.StageEntity
 import ir.vandad.upgrade.data.local.entity.TaskEntity
 import ir.vandad.upgrade.data.repository.ProjectRepository
 import ir.vandad.upgrade.data.repository.TaskRepository
+import ir.vandad.upgrade.ui.components.TaskFormData
 import ir.vandad.upgrade.util.jalaliMonthTitle
 import ir.vandad.upgrade.util.jalaliToLocalDate
 import ir.vandad.upgrade.util.toJalali
 import ir.vandad.upgrade.util.toPersianDayTitle
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-
-data class CalendarUiState(
-    val year: Int = 1405,
-    val month: Int = 1,
-    val monthTitle: String = "",
-    val weeks: List<List<CalendarDay>> = emptyList(),
-    val selectedDate: LocalDate = LocalDate.now(),
-    val selectedTitle: String = "",
-    val selectedTasks: List<TaskEntity> = emptyList(),
-    val projects: List<ProjectEntity> = emptyList(),
-    val today: LocalDate = LocalDate.now(),
-)
 
 class CalendarViewModel(
     private val taskRepository: TaskRepository,
@@ -41,17 +30,28 @@ class CalendarViewModel(
 ) : ViewModel() {
 
     private val initialToday = today()
-    private val monthFlow = MutableStateFlow(
+    private val monthFlow = kotlinx.coroutines.flow.MutableStateFlow(
         initialToday.toJalali().let { it.year to it.month },
     )
-    private val selectedFlow = MutableStateFlow(initialToday)
+    private val selectedFlow = kotlinx.coroutines.flow.MutableStateFlow(initialToday)
 
     val uiState: StateFlow<CalendarUiState> = combine(
         taskRepository.observeAll(),
         projectRepository.observeProjects(),
+        projectRepository.observeAllStages(),
         monthFlow,
         selectedFlow,
-    ) { tasks, projects, (year, month), selected ->
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val tasks = values[0] as List<TaskEntity>
+        @Suppress("UNCHECKED_CAST")
+        val projects = values[1] as List<ProjectEntity>
+        @Suppress("UNCHECKED_CAST")
+        val allStages = values[2] as List<StageEntity>
+        val monthValue = values[3] as Pair<Int, Int>
+        val year = monthValue.first
+        val month = monthValue.second
+        val selected = values[4] as LocalDate
         val day = today()
         val counts = tasks
             .filter { it.dueDateEpochDay != null }
@@ -75,6 +75,7 @@ class CalendarViewModel(
             selectedTitle = selected.toPersianDayTitle(),
             selectedTasks = selectedTasks,
             projects = projects,
+            allStages = allStages,
             today = day,
         )
     }.stateIn(
@@ -122,26 +123,40 @@ class CalendarViewModel(
         }
     }
 
-    fun addTaskForDay(
-        date: LocalDate,
-        title: String,
-        priority: ir.vandad.upgrade.data.model.Priority,
-        projectId: Long?,
-    ) {
+    fun saveTask(existing: TaskEntity?, form: TaskFormData) {
         viewModelScope.launch {
-            val nextOrder = (uiState.value.selectedTasks.maxOfOrNull { it.sortOrder } ?: -1) + 1
-            taskRepository.addTask(
-                title = title.trim(),
-                dueDate = date,
-                priority = priority,
-                projectId = projectId,
-                sortOrder = nextOrder,
-            )
+            if (existing == null) {
+                val nextOrder = (uiState.value.selectedTasks.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                taskRepository.addTask(
+                    title = form.title,
+                    description = form.description,
+                    dueDate = form.dueDate,
+                    priority = form.priority,
+                    projectId = form.projectId,
+                    stageId = form.stageId,
+                    reportRequired = form.reportRequired,
+                    sortOrder = nextOrder,
+                    recurrence = form.recurrence,
+                )
+            } else {
+                taskRepository.updateTask(
+                    existing.copy(
+                        title = form.title,
+                        description = form.description,
+                        dueDateEpochDay = form.dueDate?.toEpochDay(),
+                        priority = form.priority,
+                        projectId = form.projectId,
+                        stageId = form.stageId,
+                        recurrence = form.recurrence,
+                        reportRequired = form.reportRequired,
+                    ),
+                )
+            }
         }
     }
 
-    fun toggleTask(task: TaskEntity, completed: Boolean) {
-        viewModelScope.launch { taskRepository.setCompleted(task.id, completed) }
+    fun toggleTask(task: TaskEntity, completed: Boolean, report: String? = null) {
+        viewModelScope.launch { taskRepository.setCompleted(task.id, completed, report) }
     }
 
     fun deleteTask(task: TaskEntity) {

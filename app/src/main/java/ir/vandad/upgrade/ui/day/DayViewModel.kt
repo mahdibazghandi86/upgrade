@@ -7,10 +7,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ir.vandad.upgrade.UpgradeApplication
 import ir.vandad.upgrade.data.local.entity.TaskEntity
-import ir.vandad.upgrade.data.model.Priority
 import ir.vandad.upgrade.data.repository.NoteRepository
 import ir.vandad.upgrade.data.repository.ProjectRepository
 import ir.vandad.upgrade.data.repository.TaskRepository
+import ir.vandad.upgrade.ui.components.TaskFormData
 import ir.vandad.upgrade.util.toPersianDayTitle
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,7 +31,8 @@ class DayViewModel(
         taskRepository.observeByDate(date),
         noteRepository.observeByDate(date),
         projectRepository.observeProjects(),
-    ) { tasks, note, projects ->
+        projectRepository.observeAllStages(),
+    ) { tasks, note, projects, allStages ->
         DayUiState(
             isLoading = false,
             date = date,
@@ -41,6 +42,7 @@ class DayViewModel(
             ),
             note = note,
             projects = projects,
+            allStages = allStages,
             today = today(),
         )
     }.stateIn(
@@ -49,21 +51,40 @@ class DayViewModel(
         initialValue = DayUiState(date = date, title = date.toPersianDayTitle()),
     )
 
-    fun addTask(title: String, priority: Priority, projectId: Long?) {
+    fun saveTask(existing: TaskEntity?, form: TaskFormData) {
         viewModelScope.launch {
-            val nextOrder = (uiState.value.tasks.maxOfOrNull { it.sortOrder } ?: -1) + 1
-            taskRepository.addTask(
-                title = title.trim(),
-                dueDate = date,
-                priority = priority,
-                projectId = projectId,
-                sortOrder = nextOrder,
-            )
+            if (existing == null) {
+                val nextOrder = (uiState.value.tasks.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                taskRepository.addTask(
+                    title = form.title,
+                    description = form.description,
+                    dueDate = form.dueDate,
+                    priority = form.priority,
+                    projectId = form.projectId,
+                    stageId = form.stageId,
+                    reportRequired = form.reportRequired,
+                    sortOrder = nextOrder,
+                    recurrence = form.recurrence,
+                )
+            } else {
+                taskRepository.updateTask(
+                    existing.copy(
+                        title = form.title,
+                        description = form.description,
+                        dueDateEpochDay = form.dueDate?.toEpochDay(),
+                        priority = form.priority,
+                        projectId = form.projectId,
+                        stageId = form.stageId,
+                        recurrence = form.recurrence,
+                        reportRequired = form.reportRequired,
+                    ),
+                )
+            }
         }
     }
 
-    fun toggleTask(task: TaskEntity, completed: Boolean) {
-        viewModelScope.launch { taskRepository.setCompleted(task.id, completed) }
+    fun toggleTask(task: TaskEntity, completed: Boolean, report: String? = null) {
+        viewModelScope.launch { taskRepository.setCompleted(task.id, completed, report) }
     }
 
     fun deleteTask(task: TaskEntity) {

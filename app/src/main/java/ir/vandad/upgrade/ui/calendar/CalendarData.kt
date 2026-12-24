@@ -1,10 +1,27 @@
 package ir.vandad.upgrade.ui.calendar
 
+import ir.vandad.upgrade.data.local.entity.ProjectEntity
+import ir.vandad.upgrade.data.local.entity.StageEntity
+import ir.vandad.upgrade.data.local.entity.TaskEntity
 import ir.vandad.upgrade.util.JalaliConverter
 import ir.vandad.upgrade.util.JalaliDate
 import ir.vandad.upgrade.util.toJalali
 import ir.vandad.upgrade.util.toPersianDigits
 import java.time.LocalDate
+
+/** Calendar state: month grid, selected day and its tasks. */
+data class CalendarUiState(
+    val year: Int = 1405,
+    val month: Int = 1,
+    val monthTitle: String = "",
+    val weeks: List<List<CalendarDay>> = emptyList(),
+    val selectedDate: LocalDate = LocalDate.now(),
+    val selectedTitle: String = "",
+    val selectedTasks: List<TaskEntity> = emptyList(),
+    val projects: List<ProjectEntity> = emptyList(),
+    val allStages: List<StageEntity> = emptyList(),
+    val today: LocalDate = LocalDate.now(),
+)
 
 /** Task counts of one day, used to show a small dot under the day number. */
 data class DayTaskCount(

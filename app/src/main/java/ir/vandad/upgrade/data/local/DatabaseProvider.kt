@@ -14,6 +14,9 @@ object DatabaseProvider {
                 context.applicationContext,
                 UpgradeDatabase::class.java,
                 UpgradeDatabase.NAME,
-            ).build().also { instance = it }
+            )
+                .addMigrations(UpgradeDatabase.MIGRATION_1_2)
+                .build()
+                .also { instance = it }
         }
 }

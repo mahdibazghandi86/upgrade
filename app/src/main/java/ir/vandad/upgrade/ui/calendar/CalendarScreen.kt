@@ -51,8 +51,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.vandad.upgrade.data.local.entity.TaskEntity
-import ir.vandad.upgrade.ui.components.AddTaskForDayDialog
+import ir.vandad.upgrade.ui.components.TaskEditorDialog
+import ir.vandad.upgrade.ui.components.TaskFormData
 import ir.vandad.upgrade.ui.components.TaskItem
+import ir.vandad.upgrade.ui.components.TaskReportDialog
 import ir.vandad.upgrade.ui.dashboard.DashboardCard
 import ir.vandad.upgrade.ui.theme.UpgradeColors
 import ir.vandad.upgrade.util.toPersianDigits
@@ -75,9 +77,9 @@ fun CalendarRoute(
         onSelectDate = viewModel::selectDate,
         onOpenDay = onOpenDay,
         onToggleTask = viewModel::toggleTask,
+        onSaveTask = viewModel::saveTask,
         onDeleteTask = viewModel::deleteTask,
         onRestoreTask = viewModel::restoreTask,
-        onAddTask = viewModel::addTaskForDay,
     )
 }
 
@@ -89,15 +91,25 @@ fun CalendarScreen(
     onGoToToday: () -> Unit,
     onSelectDate: (LocalDate) -> Unit,
     onOpenDay: (LocalDate) -> Unit,
-    onToggleTask: (TaskEntity, Boolean) -> Unit,
+    onToggleTask: (TaskEntity, Boolean, String?) -> Unit,
+    onSaveTask: (TaskEntity?, TaskFormData) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
     onRestoreTask: (TaskEntity) -> Unit,
-    onAddTask: (date: LocalDate, title: String, priority: ir.vandad.upgrade.data.model.Priority, projectId: Long?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showAddTask by remember { mutableStateOf(false) }
+    var editTaskTarget by remember { mutableStateOf<TaskEntity?>(null) }
+    var reportTaskTarget by remember { mutableStateOf<TaskEntity?>(null) }
+
+    fun requestToggle(task: TaskEntity) {
+        if (!task.isCompleted && task.reportRequired) {
+            reportTaskTarget = task
+        } else {
+            onToggleTask(task, !task.isCompleted, null)
+        }
+    }
 
     fun deleteTask(task: TaskEntity) {
         onDeleteTask(task)
@@ -253,7 +265,8 @@ fun CalendarScreen(
                                 TaskItem(
                                     task = task,
                                     today = state.today,
-                                    onToggle = { onToggleTask(task, !task.isCompleted) },
+                                    onToggle = { requestToggle(task) },
+                                    onEdit = { editTaskTarget = task },
                                     onDelete = { deleteTask(task) },
                                 )
                             }
@@ -287,14 +300,41 @@ fun CalendarScreen(
         )
     }
 
-    if (showAddTask) {
-        AddTaskForDayDialog(
-            dayTitle = state.selectedTitle,
+    if (showAddTask || editTaskTarget != null) {
+        val editing = editTaskTarget
+        TaskEditorDialog(
+            initial = editing,
             projects = state.projects,
-            onDismiss = { showAddTask = false },
-            onConfirm = { title, priority, projectId ->
-                onAddTask(state.selectedDate, title, priority, projectId)
+            stages = state.allStages,
+            today = state.today,
+            initialDate = state.selectedDate,
+            onDismiss = {
                 showAddTask = false
+                editTaskTarget = null
+            },
+            onSave = { form ->
+                onSaveTask(editing, form)
+                showAddTask = false
+                editTaskTarget = null
+            },
+            onDelete = if (editing != null) {
+                { task ->
+                    editTaskTarget = null
+                    deleteTask(task)
+                }
+            } else {
+                null
+            },
+        )
+    }
+
+    reportTaskTarget?.let { task ->
+        TaskReportDialog(
+            taskTitle = task.title,
+            onDismiss = { reportTaskTarget = null },
+            onSubmit = { report ->
+                onToggleTask(task, true, report)
+                reportTaskTarget = null
             },
         )
     }
