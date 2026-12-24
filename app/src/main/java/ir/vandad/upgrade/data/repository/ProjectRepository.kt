@@ -25,6 +25,8 @@ class ProjectRepository(
 
     fun observeProject(id: Long): Flow<ProjectEntity?> = projectDao.observeById(id)
 
+    suspend fun getProject(id: Long): ProjectEntity? = projectDao.getById(id)
+
     fun observeStages(projectId: Long): Flow<List<StageEntity>> = stageDao.observeByProject(projectId)
 
     fun observeAllStages(): Flow<List<StageEntity>> = stageDao.observeAll()

@@ -8,6 +8,7 @@ import ir.vandad.upgrade.data.local.entity.ActivityEntryEntity
 import ir.vandad.upgrade.data.local.entity.TaskEntity
 import ir.vandad.upgrade.data.model.Priority
 import ir.vandad.upgrade.data.model.TaskRecurrence
+import ir.vandad.upgrade.reminder.ReminderScheduler
 import ir.vandad.upgrade.util.millisToLocalDate
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -21,6 +22,7 @@ class TaskRepository(
     private val database: UpgradeDatabase,
     private val taskDao: TaskDao,
     private val activityDao: ActivityDao,
+    private val reminderScheduler: ReminderScheduler? = null,
     private val now: () -> Long = System::currentTimeMillis,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) {
@@ -53,28 +55,38 @@ class TaskRepository(
         recurrence: TaskRecurrence = TaskRecurrence(),
     ): Long {
         val time = now()
-        return taskDao.insert(
-            TaskEntity(
-                title = title,
-                description = description,
-                dueDateEpochDay = dueDate?.toEpochDay(),
-                reminderAtMillis = reminderAtMillis,
-                priority = priority,
-                projectId = projectId,
-                stageId = stageId,
-                report = report,
-                reportRequired = reportRequired,
-                sortOrder = sortOrder,
-                recurrence = recurrence,
-                createdAt = time,
-                updatedAt = time,
-            ),
+        val entity = TaskEntity(
+            title = title,
+            description = description,
+            dueDateEpochDay = dueDate?.toEpochDay(),
+            reminderAtMillis = reminderAtMillis,
+            priority = priority,
+            projectId = projectId,
+            stageId = stageId,
+            report = report,
+            reportRequired = reportRequired,
+            sortOrder = sortOrder,
+            recurrence = recurrence,
+            createdAt = time,
+            updatedAt = time,
         )
+        val id = taskDao.insert(entity)
+        reminderScheduler?.schedule(entity.copy(id = id))
+        return id
     }
 
     suspend fun updateTask(task: TaskEntity) {
-        taskDao.update(task.copy(updatedAt = now()))
+        val updated = task.copy(updatedAt = now())
+        taskDao.update(updated)
+        if (updated.isCompleted || updated.deletedAt != null) {
+            reminderScheduler?.cancel(updated.id)
+        } else {
+            reminderScheduler?.schedule(updated)
+        }
     }
+
+    /** Open tasks with a reminder, for scheduling after a reboot or an app update. */
+    suspend fun getReminderTasks(): List<TaskEntity> = taskDao.openReminderTasks()
 
     suspend fun updateSortOrder(taskId: Long, sortOrder: Int) {
         taskDao.updateSortOrder(taskId, sortOrder, now())
@@ -101,6 +113,7 @@ class TaskRepository(
                         updatedAt = time,
                     ),
                 )
+                reminderScheduler?.cancel(task.id)
                 adjustActivity(today().toEpochDay(), +1, time)
 
                 val anchorEpochDay = task.dueDateEpochDay
@@ -109,18 +122,18 @@ class TaskRepository(
                     val nextDate = task.recurrence.nextOccurrence(anchor, today())
                     if (nextDate != null) {
                         val shiftMillis = (nextDate.toEpochDay() - anchorEpochDay) * MILLIS_PER_DAY
-                        taskDao.insert(
-                            task.copy(
-                                id = 0,
-                                dueDateEpochDay = nextDate.toEpochDay(),
-                                reminderAtMillis = task.reminderAtMillis?.plus(shiftMillis),
-                                isCompleted = false,
-                                completedAtMillis = null,
-                                report = null,
-                                createdAt = time,
-                                updatedAt = time,
-                            ),
+                        val nextTask = task.copy(
+                            id = 0,
+                            dueDateEpochDay = nextDate.toEpochDay(),
+                            reminderAtMillis = task.reminderAtMillis?.plus(shiftMillis),
+                            isCompleted = false,
+                            completedAtMillis = null,
+                            report = null,
+                            createdAt = time,
+                            updatedAt = time,
                         )
+                        val nextId = taskDao.insert(nextTask)
+                        reminderScheduler?.schedule(nextTask.copy(id = nextId))
                     }
                 }
             } else {
@@ -165,10 +178,13 @@ class TaskRepository(
 
     suspend fun softDeleteTask(taskId: Long) {
         taskDao.softDelete(taskId, now())
+        reminderScheduler?.cancel(taskId)
     }
 
     suspend fun restoreTask(taskId: Long) {
         taskDao.restore(taskId, now())
+        val task = taskDao.getById(taskId)
+        if (task != null) reminderScheduler?.schedule(task)
     }
 
     suspend fun hardDeleteTask(taskId: Long) {

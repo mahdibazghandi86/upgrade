@@ -16,6 +16,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -45,12 +46,22 @@ fun dayRoute(epochDay: Long): String = "day/$epochDay"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun UpgradeApp() {
+fun UpgradeApp(
+    openDayEpochDay: Long? = null,
+    onOpenDayConsumed: () -> Unit = {},
+) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val currentTab = BottomTab.entries.firstOrNull { it.route == currentRoute } ?: BottomTab.Dashboard
     val isDetailRoute = currentRoute == PROJECT_DETAIL_ROUTE || currentRoute == DAY_ROUTE
+
+    // A reminder notification opens the day page of its task.
+    LaunchedEffect(openDayEpochDay) {
+        val epochDay = openDayEpochDay ?: return@LaunchedEffect
+        navController.navigate(dayRoute(epochDay))
+        onOpenDayConsumed()
+    }
 
     Scaffold(
         containerColor = UpgradeColors.Background,

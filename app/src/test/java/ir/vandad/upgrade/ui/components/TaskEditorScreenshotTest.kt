@@ -34,6 +34,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
  * Renders the shared task form card (edit mode) with sample data on the JVM
@@ -41,7 +42,7 @@ import java.time.LocalDate
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w411dp-h1000dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "w411dp-h1080dp-xxhdpi")
 class TaskEditorScreenshotTest {
 
     @get:Rule
@@ -83,6 +84,7 @@ class TaskEditorScreenshotTest {
             projectId = 1,
             stageId = 11,
             reportRequired = true,
+            reminderAtMillis = today.atTime(9, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
             recurrence = TaskRecurrence(
                 type = RecurrenceType.WEEKLY_DAYS,
                 weekdaysMask = weekdaysToMask(setOf(DayOfWeek.SATURDAY, DayOfWeek.MONDAY)),
@@ -110,7 +112,7 @@ class TaskEditorScreenshotTest {
                         onSave = { },
                         onDelete = { },
                         modifier = Modifier.width(380.dp),
-                        maxFieldsHeight = 800.dp,
+                        maxFieldsHeight = 880.dp,
                     )
                 }
             }

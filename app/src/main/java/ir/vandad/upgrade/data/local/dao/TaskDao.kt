@@ -28,6 +28,10 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id AND deletedAt IS NULL")
     suspend fun getById(id: Long): TaskEntity?
 
+    /** Open tasks that have a reminder time, used to schedule alarms again after boot. */
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND isCompleted = 0 AND reminderAtMillis IS NOT NULL")
+    suspend fun openReminderTasks(): List<TaskEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(task: TaskEntity): Long
 

@@ -1,5 +1,7 @@
 package ir.vandad.upgrade.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,11 +28,13 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -39,6 +43,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -50,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -66,6 +73,8 @@ import ir.vandad.upgrade.ui.calendar.buildMonthWeeks
 import ir.vandad.upgrade.ui.calendar.formatDayNumber
 import ir.vandad.upgrade.ui.calendar.nextJalaliMonth
 import ir.vandad.upgrade.ui.calendar.previousJalaliMonth
+import ir.vandad.upgrade.ui.reminders.ReminderPermission
+import ir.vandad.upgrade.ui.reminders.ReminderPermissions
 import ir.vandad.upgrade.ui.theme.UpgradeColors
 import ir.vandad.upgrade.util.jalaliMonthTitle
 import ir.vandad.upgrade.util.persianWeekdayName
@@ -73,7 +82,9 @@ import ir.vandad.upgrade.util.toJalali
 import ir.vandad.upgrade.util.toPersianDayTitle
 import ir.vandad.upgrade.util.toPersianDigits
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** Values of the shared task form. */
 data class TaskFormData(
@@ -85,6 +96,7 @@ data class TaskFormData(
     val stageId: Long?,
     val recurrence: TaskRecurrence,
     val reportRequired: Boolean,
+    val reminderAtMillis: Long?,
 )
 
 private val WeekDaysInOrder: List<DayOfWeek> = listOf(
@@ -124,6 +136,15 @@ class TaskEditorState(
     var projectId by mutableStateOf(initial?.projectId ?: initialProjectId)
     var stageId by mutableStateOf(initial?.stageId ?: initialStageId)
     var reportRequired by mutableStateOf(initial?.reportRequired ?: false)
+
+    var reminderEnabled by mutableStateOf(initial?.reminderAtMillis != null)
+
+    /** Hour and minute of the reminder; the date is the task date. */
+    private val initialReminderTime = initial?.reminderAtMillis?.let {
+        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime()
+    }
+    var reminderHour by mutableIntStateOf(initialReminderTime?.hour ?: 9)
+    var reminderMinute by mutableIntStateOf(initialReminderTime?.minute ?: 0)
 
     var recurrenceType by mutableStateOf(
         when (initialRecurrence.type) {
@@ -181,6 +202,15 @@ class TaskEditorState(
             }
             else -> TaskRecurrence(type = RecurrenceType.NONE)
         }
+        val reminderDate = dueDate
+        val reminderMillis = if (reminderEnabled && reminderDate != null) {
+            reminderDate.atTime(reminderHour, reminderMinute)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+        } else {
+            null
+        }
         return TaskFormData(
             title = title.trim(),
             description = description.trim(),
@@ -190,6 +220,7 @@ class TaskEditorState(
             stageId = stageId?.takeIf { id -> projectStages.any { it.id == id } },
             recurrence = recurrence,
             reportRequired = reportRequired,
+            reminderAtMillis = reminderMillis,
         )
     }
 }
@@ -270,6 +301,17 @@ fun TaskEditorCard(
 ) {
     val projectStages = if (state.projectId == null) emptyList() else stages.filter { it.projectId == state.projectId }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var showPermissionDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val notificationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {
+        // After the notification answer, ask for the exact alarm permission when it is still missing.
+        if (!ReminderPermissions.exactAlarmAllowed(context)) {
+            ReminderPermissions.openExactAlarmSettings(context)
+        }
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -337,6 +379,80 @@ fun TaskEditorCard(
                             style = MaterialTheme.typography.labelMedium,
                             color = UpgradeColors.Blue,
                         )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "یادآوری",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = UpgradeColors.Text,
+                        )
+                        Text(
+                            text = if (state.dueDate == null) {
+                                "اول تاریخ تسک را انتخاب کن."
+                            } else {
+                                "در تاریخ تسک، در ساعت انتخاب‌شده اعلام می‌شود."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = UpgradeColors.TextMuted,
+                        )
+                    }
+                    Switch(
+                        checked = state.reminderEnabled && state.dueDate != null,
+                        enabled = state.dueDate != null,
+                        onCheckedChange = { checked ->
+                            state.reminderEnabled = checked
+                            if (checked && ReminderPermissions.missing(context).isNotEmpty()) {
+                                showPermissionDialog = true
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = UpgradeColors.Background,
+                            checkedTrackColor = UpgradeColors.Blue,
+                            uncheckedThumbColor = UpgradeColors.TextMuted,
+                            uncheckedTrackColor = UpgradeColors.Surface,
+                            uncheckedBorderColor = UpgradeColors.Border,
+                        ),
+                    )
+                }
+                if (state.reminderEnabled && state.dueDate != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = UpgradeColors.Background,
+                        border = BorderStroke(1.dp, UpgradeColors.Border),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showTimePicker = true },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Notifications,
+                                contentDescription = null,
+                                tint = UpgradeColors.Blue,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "ساعت یادآوری: ${formatReminderTime(state.reminderHour, state.reminderMinute)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = UpgradeColors.Text,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "تغییر",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = UpgradeColors.Blue,
+                            )
+                        }
                     }
                 }
 
@@ -515,7 +631,134 @@ fun TaskEditorCard(
             },
         )
     }
+
+    if (showTimePicker) {
+        ReminderTimePickerDialog(
+            initialHour = state.reminderHour,
+            initialMinute = state.reminderMinute,
+            onDismiss = { showTimePicker = false },
+            onConfirm = { hour, minute ->
+                state.reminderHour = hour
+                state.reminderMinute = minute
+                showTimePicker = false
+            },
+        )
+    }
+
+    if (showPermissionDialog) {
+        val missing = ReminderPermissions.missing(context)
+        AlertDialog(
+            onDismissRequest = { showPermissionDialog = false },
+            containerColor = UpgradeColors.Surface,
+            titleContentColor = UpgradeColors.Text,
+            textContentColor = UpgradeColors.Text,
+            title = { Text("اجازه یادآوری") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPermissionDialog = false
+                        when {
+                            ReminderPermission.NOTIFICATIONS in missing &&
+                                android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU ->
+                                notificationLauncher.launch(ReminderPermissions.NOTIFICATION_PERMISSION)
+                            ReminderPermission.NOTIFICATIONS in missing ->
+                                ReminderPermissions.openNotificationSettings(context)
+                            ReminderPermission.EXACT_ALARM in missing ->
+                                ReminderPermissions.openExactAlarmSettings(context)
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = UpgradeColors.Blue,
+                        contentColor = UpgradeColors.Background,
+                    ),
+                ) {
+                    Text("اجازه بده")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPermissionDialog = false }) {
+                    Text("بعداً", color = UpgradeColors.TextMuted)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "برای اعلام یادآوری در زمان تعیین‌شده، اپ به این اجازه‌ها نیاز دارد:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = UpgradeColors.TextMuted,
+                    )
+                    if (ReminderPermission.NOTIFICATIONS in missing) {
+                        Text(
+                            text = "• نمایش نوتیفیکیشن (اندروید ۱۳ و جدیدتر)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = UpgradeColors.Text,
+                        )
+                    }
+                    if (ReminderPermission.EXACT_ALARM in missing) {
+                        Text(
+                            text = "• آلارم دقیق (اندروید ۱۲ و جدیدتر)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = UpgradeColors.Text,
+                        )
+                    }
+                    Text(
+                        text = "اگر اجازه ندهی، اپ کرش نمی‌کند؛ یادآوری با تأخیر ممکن است یا نمایش داده نشود و می‌توانی بعداً از تنظیمات اجازه بدهی.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = UpgradeColors.TextMuted,
+                    )
+                }
+            },
+        )
+    }
 }
+
+/** Hour and minute picker for the reminder time (24-hour clock). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReminderTimePickerDialog(
+    initialHour: Int,
+    initialMinute: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (hour: Int, minute: Int) -> Unit,
+) {
+    val timeState = rememberTimePickerState(
+        initialHour = initialHour,
+        initialMinute = initialMinute,
+        is24Hour = true,
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = UpgradeColors.Surface,
+        titleContentColor = UpgradeColors.Text,
+        textContentColor = UpgradeColors.Text,
+        title = { Text("ساعت یادآوری") },
+        confirmButton = {
+            Button(
+                onClick = { onConfirm(timeState.hour, timeState.minute) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = UpgradeColors.Blue,
+                    contentColor = UpgradeColors.Background,
+                ),
+            ) {
+                Text("تأیید")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("انصراف", color = UpgradeColors.TextMuted)
+            }
+        },
+        text = {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TimePicker(state = timeState)
+            }
+        },
+    )
+}
+
+/** Reminder time as Persian digits, for example ۰۹:۳۰. */
+fun formatReminderTime(hour: Int, minute: Int): String =
+    toPersianDigits("%02d:%02d".format(hour, minute))
 
 /** Priority chip with the GitHub-style palette color. */
 @Composable
