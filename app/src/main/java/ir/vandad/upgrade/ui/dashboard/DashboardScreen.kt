@@ -25,14 +25,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,9 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.vandad.upgrade.data.local.entity.ProjectEntity
 import ir.vandad.upgrade.data.model.ProgressStyle
 import ir.vandad.upgrade.ui.theme.UpgradeColors
-import ir.vandad.upgrade.util.toJalali
 import ir.vandad.upgrade.util.toPersianDigits
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 @Composable
@@ -79,9 +74,6 @@ fun DashboardScreen(
     onOpenProject: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-
     var showAddDialog by remember { mutableStateOf(false) }
     var editorProject by remember { mutableStateOf<ProjectEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<ProjectEntity?>(null) }
@@ -135,17 +127,6 @@ fun DashboardScreen(
                             selectedEpochDay = selectedEpochDay,
                             onDayClick = { day ->
                                 selectedEpochDay = day.date.toEpochDay()
-                                val countText = if (day.count == 0) {
-                                    "بدون تسک"
-                                } else {
-                                    "${toPersianDigits(day.count.toString())} تسک"
-                                }
-                                scope.launch {
-                                    snackbarHostState.currentSnackbarData?.dismiss()
-                                    snackbarHostState.showSnackbar(
-                                        message = "${day.date.toJalali().formatPersian()} — $countText",
-                                    )
-                                }
                                 onOpenCalendar(day.date)
                             },
                         )
@@ -188,12 +169,6 @@ fun DashboardScreen(
             }
         }
 
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(12.dp),
-        )
     }
 
     if (showAddDialog) {

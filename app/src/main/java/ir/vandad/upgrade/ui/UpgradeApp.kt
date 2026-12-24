@@ -26,7 +26,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import ir.vandad.upgrade.ui.calendar.CalendarRoute
 import ir.vandad.upgrade.ui.dashboard.DashboardRoute
+import ir.vandad.upgrade.ui.day.DayRoute
 import ir.vandad.upgrade.ui.navigation.BottomTab
 import ir.vandad.upgrade.ui.project.ProjectDetailRoute
 import ir.vandad.upgrade.ui.screens.PlaceholderScreen
@@ -35,8 +37,11 @@ import ir.vandad.upgrade.ui.tasks.TasksRoute
 import ir.vandad.upgrade.ui.theme.UpgradeColors
 
 const val PROJECT_DETAIL_ROUTE = "project/{projectId}"
+const val DAY_ROUTE = "day/{epochDay}"
 
 fun projectDetailRoute(projectId: Long): String = "project/$projectId"
+
+fun dayRoute(epochDay: Long): String = "day/$epochDay"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -45,13 +50,13 @@ fun UpgradeApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val currentTab = BottomTab.entries.firstOrNull { it.route == currentRoute } ?: BottomTab.Dashboard
-    val isProjectDetail = currentRoute == PROJECT_DETAIL_ROUTE
+    val isDetailRoute = currentRoute == PROJECT_DETAIL_ROUTE || currentRoute == DAY_ROUTE
 
     Scaffold(
         containerColor = UpgradeColors.Background,
         topBar = {
-            // Dashboard and project detail have their own headers.
-            if (!isProjectDetail && currentTab != BottomTab.Dashboard) {
+            // Dashboard, project detail and day screen have their own headers.
+            if (!isDetailRoute && currentTab != BottomTab.Dashboard) {
                 CenterAlignedTopAppBar(
                     title = {
                         Text(
@@ -67,7 +72,7 @@ fun UpgradeApp() {
             }
         },
         bottomBar = {
-            if (!isProjectDetail) {
+            if (!isDetailRoute) {
                 Column {
                     HorizontalDivider(color = UpgradeColors.Border)
                     NavigationBar(
@@ -128,10 +133,24 @@ fun UpgradeApp() {
                 composable(tab.route) {
                     when (tab) {
                         BottomTab.Dashboard -> DashboardRoute(
-                            // Calendar tab opens the selected day in step 5.
-                            onOpenCalendar = { },
+                            onOpenCalendar = { date ->
+                                navController.navigate(dayRoute(date.toEpochDay()))
+                            },
                             onOpenProject = { projectId ->
                                 navController.navigate(projectDetailRoute(projectId))
+                            },
+                        )
+
+                        BottomTab.Calendar -> CalendarRoute(
+                            onOpenDay = { date ->
+                                navController.navigate(dayRoute(date.toEpochDay()))
+                            },
+                            onOpenNotes = {
+                                navController.navigate(BottomTab.Notes.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
                             },
                         )
 
@@ -155,6 +174,24 @@ fun UpgradeApp() {
                 ProjectDetailRoute(
                     projectId = projectId,
                     onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(
+                route = DAY_ROUTE,
+                arguments = listOf(navArgument("epochDay") { type = NavType.LongType }),
+            ) { entry ->
+                val epochDay = entry.arguments?.getLong("epochDay") ?: return@composable
+                DayRoute(
+                    epochDay = epochDay,
+                    onBack = { navController.popBackStack() },
+                    onOpenNotes = {
+                        navController.navigate(BottomTab.Notes.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                 )
             }
         }

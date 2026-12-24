@@ -1,5 +1,6 @@
 package ir.vandad.upgrade.util
 
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -146,13 +147,21 @@ object JalaliConverter {
 
     fun jalaliToGregorian(jalali: JalaliDate): LocalDate {
         require(jalali.month in 1..12) { "Invalid Jalali month: ${jalali.month}" }
-        val maxDay = if (jalali.month <= 6) 31 else if (jalali.month <= 11) 30 else if (isLeapYear(jalali.year)) 30 else 29
+        val maxDay = monthLength(jalali.year, jalali.month)
         require(jalali.day in 1..maxDay) { "Invalid Jalali day: ${jalali.day} for ${jalali.year}/${jalali.month}" }
         val (gy, gm, gd) = d2g(j2d(jalali.year, jalali.month, jalali.day))
         return LocalDate.of(gy, gm, gd)
     }
 
     fun isLeapYear(jalaliYear: Int): Boolean = jalCal(jalaliYear).leap == 0
+
+    /** Number of days in a Jalali month: 31, 30 or 29 (Esfand in a leap year has 30). */
+    fun monthLength(jalaliYear: Int, jalaliMonth: Int): Int = when {
+        jalaliMonth in 1..6 -> 31
+        jalaliMonth in 7..11 -> 30
+        jalaliMonth == 12 -> if (isLeapYear(jalaliYear)) 30 else 29
+        else -> throw IllegalArgumentException("Invalid Jalali month: $jalaliMonth")
+    }
 }
 
 // --- Helper functions used across the app ---
@@ -166,6 +175,24 @@ fun LocalDate.toJalaliPersianString(): String = toJalali().formatPersian()
 
 fun jalaliToLocalDate(jy: Int, jm: Int, jd: Int): LocalDate =
     JalaliConverter.jalaliToGregorian(JalaliDate(jy, jm, jd))
+
+fun persianWeekdayName(dayOfWeek: DayOfWeek): String = when (dayOfWeek) {
+    DayOfWeek.SATURDAY -> "شنبه"
+    DayOfWeek.SUNDAY -> "یکشنبه"
+    DayOfWeek.MONDAY -> "دوشنبه"
+    DayOfWeek.TUESDAY -> "سه‌شنبه"
+    DayOfWeek.WEDNESDAY -> "چهارشنبه"
+    DayOfWeek.THURSDAY -> "پنجشنبه"
+    DayOfWeek.FRIDAY -> "جمعه"
+}
+
+/** "پنجشنبه ۳ دی ۱۴۰۵" */
+fun LocalDate.toPersianDayTitle(): String =
+    "${persianWeekdayName(dayOfWeek)} ${toJalali().formatPersian()}"
+
+/** "دی ۱۴۰۵" */
+fun jalaliMonthTitle(year: Int, month: Int): String =
+    "${monthName(month)} ${toPersianDigits(year.toString())}"
 
 /**
  * Parses a Jalali date written as "1405/10/03" or "1405-10-03"
