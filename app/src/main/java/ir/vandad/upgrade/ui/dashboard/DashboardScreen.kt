@@ -20,10 +20,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,6 +50,7 @@ import java.time.LocalDate
 fun DashboardRoute(
     onOpenCalendar: (LocalDate) -> Unit = {},
     onOpenProject: (Long) -> Unit = {},
+    onOpenSearch: () -> Unit = {},
 ) {
     val viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,6 +63,7 @@ fun DashboardRoute(
         onDeleteProject = viewModel::deleteProject,
         onOpenCalendar = onOpenCalendar,
         onOpenProject = onOpenProject,
+        onOpenSearch = onOpenSearch,
     )
 }
 
@@ -72,6 +76,7 @@ fun DashboardScreen(
     onDeleteProject: (ProjectEntity) -> Unit,
     onOpenCalendar: (LocalDate) -> Unit,
     onOpenProject: (Long) -> Unit = {},
+    onOpenSearch: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
@@ -97,7 +102,7 @@ fun DashboardScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                DashboardHeader(onAddClick = { showAddDialog = true })
+                DashboardHeader(onAddClick = { showAddDialog = true }, onSearchClick = onOpenSearch)
             }
             item {
                 TodaySummaryCard(state.today)
@@ -208,7 +213,7 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun DashboardHeader(onAddClick: () -> Unit) {
+private fun DashboardHeader(onAddClick: () -> Unit, onSearchClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -221,6 +226,13 @@ private fun DashboardHeader(onAddClick: () -> Unit) {
             color = UpgradeColors.Text,
         )
         Spacer(Modifier.weight(1f))
+        IconButton(onClick = onSearchClick) {
+            Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = "جستجو",
+                tint = UpgradeColors.Text,
+            )
+        }
         FilledTonalButton(
             onClick = onAddClick,
             colors = ButtonDefaults.filledTonalButtonColors(

@@ -34,6 +34,7 @@ import ir.vandad.upgrade.ui.navigation.BottomTab
 import ir.vandad.upgrade.ui.notes.NoteEditorRoute
 import ir.vandad.upgrade.ui.notes.NotesRoute
 import ir.vandad.upgrade.ui.project.ProjectDetailRoute
+import ir.vandad.upgrade.ui.search.SearchRoute
 import ir.vandad.upgrade.ui.screens.PlaceholderScreen
 import ir.vandad.upgrade.ui.screens.SettingsRoute
 import ir.vandad.upgrade.ui.tasks.TasksRoute
@@ -42,6 +43,7 @@ import ir.vandad.upgrade.ui.theme.UpgradeColors
 const val PROJECT_DETAIL_ROUTE = "project/{projectId}"
 const val DAY_ROUTE = "day/{epochDay}"
 const val NOTE_ROUTE = "note/{epochDay}"
+const val SEARCH_ROUTE = "search"
 
 fun projectDetailRoute(projectId: Long): String = "project/$projectId"
 
@@ -61,7 +63,8 @@ fun UpgradeApp(
     val currentTab = BottomTab.entries.firstOrNull { it.route == currentRoute } ?: BottomTab.Dashboard
     val isDetailRoute = currentRoute == PROJECT_DETAIL_ROUTE ||
         currentRoute == DAY_ROUTE ||
-        currentRoute == NOTE_ROUTE
+        currentRoute == NOTE_ROUTE ||
+        currentRoute == SEARCH_ROUTE
 
     // A reminder notification opens the day page of its task.
     LaunchedEffect(openDayEpochDay) {
@@ -157,6 +160,7 @@ fun UpgradeApp(
                             onOpenProject = { projectId ->
                                 navController.navigate(projectDetailRoute(projectId))
                             },
+                            onOpenSearch = { navController.navigate(SEARCH_ROUTE) },
                         )
 
                         BottomTab.Calendar -> CalendarRoute(
@@ -221,6 +225,13 @@ fun UpgradeApp(
                 NoteEditorRoute(
                     epochDay = epochDay,
                     onBack = { navController.popBackStack() },
+                )
+            }
+
+            composable(route = SEARCH_ROUTE) {
+                SearchRoute(
+                    onBack = { navController.popBackStack() },
+                    onOpenNote = { epochDay -> navController.navigate(noteRoute(epochDay)) },
                 )
             }
         }

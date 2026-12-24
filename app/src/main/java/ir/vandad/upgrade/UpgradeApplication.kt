@@ -8,6 +8,7 @@ import ir.vandad.upgrade.data.repository.AttachmentRepository
 import ir.vandad.upgrade.data.repository.AttachmentStore
 import ir.vandad.upgrade.data.repository.NoteRepository
 import ir.vandad.upgrade.data.repository.ProjectRepository
+import ir.vandad.upgrade.data.repository.SearchRepository
 import ir.vandad.upgrade.data.repository.TaskRepository
 import ir.vandad.upgrade.data.settings.SettingsRepository
 import ir.vandad.upgrade.reminder.ReminderScheduler
@@ -41,6 +42,9 @@ class UpgradeApplication : Application() {
             attachmentDao = database.attachmentDao(),
             filesDir = filesDir,
         )
+    }
+    val searchRepository by lazy {
+        SearchRepository(database.taskDao(), database.dailyNoteDao())
     }
     val activityRepository by lazy { ActivityRepository(database.activityDao()) }
 }

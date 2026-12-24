@@ -28,6 +28,27 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id AND deletedAt IS NULL")
     suspend fun getById(id: Long): TaskEntity?
 
+    /**
+     * Searches title, description and report with SQL LIKE. Both the columns and the
+     * escaped query are normalized: Arabic ي/ك become Persian ی/ک and ZWNJ is ignored.
+     * Open tasks come first, with at most 50 results.
+     */
+    @Query(
+        """
+        SELECT * FROM tasks
+        WHERE deletedAt IS NULL
+          AND (:openOnly = 0 OR isCompleted = 0)
+          AND (
+            REPLACE(REPLACE(REPLACE(title, 'ي', 'ی'), 'ك', 'ک'), char(8204), '') LIKE '%' || :query || '%' ESCAPE '\'
+            OR REPLACE(REPLACE(REPLACE(description, 'ي', 'ی'), 'ك', 'ک'), char(8204), '') LIKE '%' || :query || '%' ESCAPE '\'
+            OR REPLACE(REPLACE(REPLACE(IFNULL(report, ''), 'ي', 'ی'), 'ك', 'ک'), char(8204), '') LIKE '%' || :query || '%' ESCAPE '\'
+          )
+        ORDER BY isCompleted ASC, updatedAt DESC
+        LIMIT 50
+        """,
+    )
+    suspend fun searchTasks(query: String, openOnly: Boolean): List<TaskEntity>
+
     /** Open tasks that have a reminder time, used to schedule alarms again after boot. */
     @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND isCompleted = 0 AND reminderAtMillis IS NOT NULL")
     suspend fun openReminderTasks(): List<TaskEntity>

@@ -38,7 +38,7 @@ import java.time.ZoneId
 
 /**
  * Renders the shared task form card (edit mode) with sample data on the JVM
- * (Robolectric) and writes screenshots/task_form.png. Not part of the app.
+ * (Robolectric) and writes screenshots/task_form.jpg. Not part of the app.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -129,11 +129,18 @@ class TaskEditorScreenshotTest {
         }
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
+        // Small JPEG so the screenshot stays light in the repository.
+        val scaled = Bitmap.createScaledBitmap(
+            bitmap,
+            (bitmap.width * 0.72).toInt(),
+            (bitmap.height * 0.72).toInt(),
+            true,
+        )
 
         val dir = File(System.getProperty("screenshot.dir") ?: "screenshots").apply { mkdirs() }
-        val file = File(dir, "task_form.png")
+        val file = File(dir, "task_form.jpg")
         FileOutputStream(file).use { out ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            scaled.compress(Bitmap.CompressFormat.JPEG, 55, out)
         }
         assertTrue("Screenshot is empty: $file", file.length() > 0 && bitmap.width > 0)
     }
