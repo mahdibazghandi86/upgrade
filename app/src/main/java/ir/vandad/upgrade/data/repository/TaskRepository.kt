@@ -23,6 +23,8 @@ class TaskRepository(
     private val taskDao: TaskDao,
     private val activityDao: ActivityDao,
     private val reminderScheduler: ReminderScheduler? = null,
+    /** Called after every change that can affect the home screen widget. */
+    private val onTasksChanged: suspend () -> Unit = {},
     private val now: () -> Long = System::currentTimeMillis,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) {
@@ -72,6 +74,7 @@ class TaskRepository(
         )
         val id = taskDao.insert(entity)
         reminderScheduler?.schedule(entity.copy(id = id))
+        onTasksChanged()
         return id
     }
 
@@ -83,6 +86,7 @@ class TaskRepository(
         } else {
             reminderScheduler?.schedule(updated)
         }
+        onTasksChanged()
     }
 
     /** Open tasks with a reminder, for scheduling after a reboot or an app update. */
@@ -90,6 +94,7 @@ class TaskRepository(
 
     suspend fun updateSortOrder(taskId: Long, sortOrder: Int) {
         taskDao.updateSortOrder(taskId, sortOrder, now())
+        onTasksChanged()
     }
 
     /**
@@ -147,6 +152,7 @@ class TaskRepository(
                 if (completedDay != null) adjustActivity(completedDay, -1, time)
             }
         }
+        onTasksChanged()
     }
 
     private suspend fun adjustActivity(epochDay: Long, delta: Int, time: Long) {
@@ -179,16 +185,19 @@ class TaskRepository(
     suspend fun softDeleteTask(taskId: Long) {
         taskDao.softDelete(taskId, now())
         reminderScheduler?.cancel(taskId)
+        onTasksChanged()
     }
 
     suspend fun restoreTask(taskId: Long) {
         taskDao.restore(taskId, now())
         val task = taskDao.getById(taskId)
         if (task != null) reminderScheduler?.schedule(task)
+        onTasksChanged()
     }
 
     suspend fun hardDeleteTask(taskId: Long) {
         taskDao.hardDelete(taskId)
+        onTasksChanged()
     }
 
     private companion object {

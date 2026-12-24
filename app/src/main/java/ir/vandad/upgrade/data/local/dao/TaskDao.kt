@@ -49,6 +49,10 @@ interface TaskDao {
     )
     suspend fun searchTasks(query: String, openOnly: Boolean): List<TaskEntity>
 
+    /** Open tasks of one day, used by the home screen widget. */
+    @Query("SELECT * FROM tasks WHERE dueDateEpochDay = :epochDay AND isCompleted = 0 AND deletedAt IS NULL ORDER BY sortOrder ASC, createdAt ASC")
+    suspend fun openTasksForDate(epochDay: Long): List<TaskEntity>
+
     /** Open tasks that have a reminder time, used to schedule alarms again after boot. */
     @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND isCompleted = 0 AND reminderAtMillis IS NOT NULL")
     suspend fun openReminderTasks(): List<TaskEntity>

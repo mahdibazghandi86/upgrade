@@ -85,6 +85,10 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
+    implementation("androidx.glance:glance-appwidget:1.2.0")
+    testImplementation("androidx.glance:glance-testing:1.2.0")
+    testImplementation("androidx.glance:glance-appwidget-testing:1.2.0")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 

@@ -6,4 +6,6 @@
     <string name="tab_tasks">تسک‌ها</string>
     <string name="tab_settings">تنظیمات</string>
     <string name="placeholder_hint">این بخش در قدم‌های بعد تکمیل می‌شود.</string>
+    <string name="widget_label">Upgrade — تسک‌های امروز</string>
+    <string name="widget_description">تسک‌های انجام‌نشدهٔ امروز را نشان می‌دهد و با یک لمس صفحهٔ امروز را باز می‌کند.</string>
 </resources>

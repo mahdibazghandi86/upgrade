@@ -3,6 +3,8 @@ package ir.vandad.upgrade.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.vandad.upgrade.R
@@ -34,6 +37,7 @@ import ir.vandad.upgrade.UpgradeApplication
 import ir.vandad.upgrade.data.model.ProgressStyle
 import ir.vandad.upgrade.ui.reminders.ReminderPermissions
 import ir.vandad.upgrade.ui.theme.UpgradeColors
+import ir.vandad.upgrade.widget.WidgetPin
 
 @Composable
 fun SettingsRoute() {
@@ -58,6 +62,16 @@ fun SettingsRoute() {
         exactAlarmAllowed = exactAlarmAllowed,
         onOpenNotificationSettings = { ReminderPermissions.openNotificationSettings(context) },
         onOpenExactAlarmSettings = { ReminderPermissions.openExactAlarmSettings(context) },
+        onAddWidget = {
+            val requested = WidgetPin.requestPin(context)
+            if (!requested) {
+                Toast.makeText(
+                    context,
+                    "افزودن ویجت در این لانچر پشتیبانی نمی‌شود. آن را از صفحه اصلی و بخش ویجت‌ها اضافه کن.",
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        },
     )
 }
 
@@ -70,11 +84,13 @@ fun SettingsScreen(
     exactAlarmAllowed: Boolean = true,
     onOpenNotificationSettings: () -> Unit = {},
     onOpenExactAlarmSettings: () -> Unit = {},
+    onAddWidget: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(UpgradeColors.Background)
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -133,6 +149,36 @@ fun SettingsScreen(
                     allowed = exactAlarmAllowed,
                     onOpenSettings = onOpenExactAlarmSettings,
                 )
+            }
+        }
+
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = UpgradeColors.Surface,
+            border = BorderStroke(1.dp, UpgradeColors.Border),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "ویجت",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = UpgradeColors.Text,
+                )
+                Text(
+                    text = "ویجت صفحه اصلی تسک‌های انجام‌نشدهٔ امروز را نشان می‌دهد و با یک لمس صفحهٔ امروز را باز می‌کند. اندازه‌اش از ۲×۱ تا ۴×۴ قابل تغییر است و بعد از هر تغییر تسک خودش تازه می‌شود.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = UpgradeColors.TextMuted,
+                )
+                OutlinedButton(
+                    onClick = onAddWidget,
+                    border = BorderStroke(1.dp, UpgradeColors.Border),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = UpgradeColors.Blue),
+                ) {
+                    Text("افزودن ویجت", style = MaterialTheme.typography.labelMedium)
+                }
             }
         }
 

@@ -12,15 +12,20 @@ import androidx.compose.runtime.setValue
 import ir.vandad.upgrade.reminder.ReminderNotifier
 import ir.vandad.upgrade.ui.UpgradeApp
 import ir.vandad.upgrade.ui.theme.UpgradeTheme
+import ir.vandad.upgrade.widget.WidgetUpdater
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
 
-    /** Day page to open when the activity is started from a reminder notification. */
+    /** Day page to open when the activity is started from a reminder notification or the widget. */
     private var openDayEpochDay by mutableStateOf<Long?>(null)
+
+    /** True when the day page must open the new task form right away (widget add button). */
+    private var openAddTask by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        openDayEpochDay = intent.dayFromNotification()
+        readOpenIntent(intent)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -29,7 +34,11 @@ class MainActivity : ComponentActivity() {
             UpgradeTheme {
                 UpgradeApp(
                     openDayEpochDay = openDayEpochDay,
-                    onOpenDayConsumed = { openDayEpochDay = null },
+                    openAddTask = openAddTask,
+                    onOpenDayConsumed = {
+                        openDayEpochDay = null
+                        openAddTask = false
+                    },
                 )
             }
         }
@@ -38,12 +47,31 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        openDayEpochDay = intent.dayFromNotification()
+        readOpenIntent(intent)
     }
 
-    private fun Intent.dayFromNotification(): Long? {
-        if (action != ReminderNotifier.ACTION_OPEN_TASK) return null
-        val epochDay = getLongExtra(ReminderNotifier.EXTRA_EPOCH_DAY, -1L)
-        return epochDay.takeIf { it >= 0L }
+    override fun onStart() {
+        super.onStart()
+        // The widget is also refreshed whenever the user comes back to the app.
+        WidgetUpdater.refresh(this)
+    }
+
+    private fun readOpenIntent(intent: Intent?) {
+        if (intent == null) return
+        when (intent.action) {
+            ReminderNotifier.ACTION_OPEN_TASK -> {
+                val epochDay = intent.getLongExtra(ReminderNotifier.EXTRA_EPOCH_DAY, -1L)
+                if (epochDay >= 0L) {
+                    openDayEpochDay = epochDay
+                    openAddTask = false
+                }
+            }
+
+            WidgetUpdater.ACTION_OPEN_DAY, WidgetUpdater.ACTION_ADD_TASK -> {
+                val epochDay = intent.getLongExtra(WidgetUpdater.EXTRA_EPOCH_DAY, -1L)
+                openDayEpochDay = if (epochDay >= 0L) epochDay else LocalDate.now().toEpochDay()
+                openAddTask = intent.action == WidgetUpdater.ACTION_ADD_TASK
+            }
+        }
     }
 }

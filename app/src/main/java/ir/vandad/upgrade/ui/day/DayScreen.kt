@@ -71,6 +71,7 @@ fun DayRoute(
     epochDay: Long,
     onBack: () -> Unit,
     onOpenNote: () -> Unit,
+    openTaskFormInitially: Boolean = false,
 ) {
     val viewModel: DayViewModel = viewModel(
         key = "day_$epochDay",
@@ -89,6 +90,7 @@ fun DayRoute(
         onAddImage = { uri -> viewModel.addAttachment(uri, ir.vandad.upgrade.data.model.AttachmentType.IMAGE) },
         onAddFile = { uri -> viewModel.addAttachment(uri, ir.vandad.upgrade.data.model.AttachmentType.FILE) },
         onDeleteAttachment = viewModel::deleteAttachment,
+        openTaskFormInitially = openTaskFormInitially,
     )
 }
 
@@ -105,6 +107,7 @@ fun DayScreen(
     onAddImage: (Uri) -> Unit = {},
     onAddFile: (Uri) -> Unit = {},
     onDeleteAttachment: (AttachmentEntity) -> Unit = {},
+    openTaskFormInitially: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -116,7 +119,7 @@ fun DayScreen(
     }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var showAddTask by remember { mutableStateOf(false) }
+    var showAddTask by remember { mutableStateOf(openTaskFormInitially) }
     var editTaskTarget by remember { mutableStateOf<TaskEntity?>(null) }
     var reportTaskTarget by remember { mutableStateOf<TaskEntity?>(null) }
 

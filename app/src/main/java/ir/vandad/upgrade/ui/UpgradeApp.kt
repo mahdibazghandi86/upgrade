@@ -41,7 +41,7 @@ import ir.vandad.upgrade.ui.tasks.TasksRoute
 import ir.vandad.upgrade.ui.theme.UpgradeColors
 
 const val PROJECT_DETAIL_ROUTE = "project/{projectId}"
-const val DAY_ROUTE = "day/{epochDay}"
+const val DAY_ROUTE = "day/{epochDay}?add={add}"
 const val NOTE_ROUTE = "note/{epochDay}"
 const val SEARCH_ROUTE = "search"
 
@@ -49,12 +49,16 @@ fun projectDetailRoute(projectId: Long): String = "project/$projectId"
 
 fun dayRoute(epochDay: Long): String = "day/$epochDay"
 
+/** Opens the day page with the new task form already open (used by the widget). */
+fun dayRouteWithAddTask(epochDay: Long): String = "day/$epochDay?add=true"
+
 fun noteRoute(epochDay: Long): String = "note/$epochDay"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpgradeApp(
     openDayEpochDay: Long? = null,
+    openAddTask: Boolean = false,
     onOpenDayConsumed: () -> Unit = {},
 ) {
     val navController = rememberNavController()
@@ -69,7 +73,9 @@ fun UpgradeApp(
     // A reminder notification opens the day page of its task.
     LaunchedEffect(openDayEpochDay) {
         val epochDay = openDayEpochDay ?: return@LaunchedEffect
-        navController.navigate(dayRoute(epochDay))
+        navController.navigate(
+            if (openAddTask) dayRouteWithAddTask(epochDay) else dayRoute(epochDay),
+        )
         onOpenDayConsumed()
     }
 
@@ -207,13 +213,20 @@ fun UpgradeApp(
 
             composable(
                 route = DAY_ROUTE,
-                arguments = listOf(navArgument("epochDay") { type = NavType.LongType }),
+                arguments = listOf(
+                    navArgument("epochDay") { type = NavType.LongType },
+                    navArgument("add") {
+                        type = NavType.StringType
+                        defaultValue = "false"
+                    },
+                ),
             ) { entry ->
                 val epochDay = entry.arguments?.getLong("epochDay") ?: return@composable
                 DayRoute(
                     epochDay = epochDay,
                     onBack = { navController.popBackStack() },
                     onOpenNote = { navController.navigate(noteRoute(epochDay)) },
+                    openTaskFormInitially = entry.arguments?.getString("add") == "true",
                 )
             }
 

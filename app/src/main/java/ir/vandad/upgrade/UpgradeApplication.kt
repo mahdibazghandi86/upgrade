@@ -12,6 +12,7 @@ import ir.vandad.upgrade.data.repository.SearchRepository
 import ir.vandad.upgrade.data.repository.TaskRepository
 import ir.vandad.upgrade.data.settings.SettingsRepository
 import ir.vandad.upgrade.reminder.ReminderScheduler
+import ir.vandad.upgrade.widget.WidgetUpdater
 
 /** Holds the app-wide database and repositories. */
 class UpgradeApplication : Application() {
@@ -28,6 +29,7 @@ class UpgradeApplication : Application() {
             taskDao = database.taskDao(),
             activityDao = database.activityDao(),
             reminderScheduler = reminderScheduler,
+            onTasksChanged = { WidgetUpdater.updateAll(this@UpgradeApplication) },
         )
     }
     val attachmentRepository by lazy {
