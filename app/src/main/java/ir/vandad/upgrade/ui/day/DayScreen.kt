@@ -1,5 +1,8 @@
 package ir.vandad.upgrade.ui.day
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -44,13 +47,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ir.vandad.upgrade.data.local.entity.AttachmentEntity
 import ir.vandad.upgrade.data.local.entity.ProjectEntity
 import ir.vandad.upgrade.data.local.entity.TaskEntity
+import ir.vandad.upgrade.ui.components.AttachmentsSection
 import ir.vandad.upgrade.ui.components.TaskEditorDialog
 import ir.vandad.upgrade.ui.components.TaskFormData
 import ir.vandad.upgrade.ui.components.TaskItem
@@ -64,7 +70,7 @@ import kotlinx.coroutines.launch
 fun DayRoute(
     epochDay: Long,
     onBack: () -> Unit,
-    onOpenNotes: () -> Unit,
+    onOpenNote: () -> Unit,
 ) {
     val viewModel: DayViewModel = viewModel(
         key = "day_$epochDay",
@@ -75,11 +81,14 @@ fun DayRoute(
     DayScreen(
         state = state,
         onBack = onBack,
-        onOpenNotes = onOpenNotes,
+        onOpenNote = onOpenNote,
         onToggleTask = viewModel::toggleTask,
         onSaveTask = viewModel::saveTask,
         onDeleteTask = viewModel::deleteTask,
         onRestoreTask = viewModel::restoreTask,
+        onAddImage = { uri -> viewModel.addAttachment(uri, ir.vandad.upgrade.data.model.AttachmentType.IMAGE) },
+        onAddFile = { uri -> viewModel.addAttachment(uri, ir.vandad.upgrade.data.model.AttachmentType.FILE) },
+        onDeleteAttachment = viewModel::deleteAttachment,
     )
 }
 
@@ -88,13 +97,23 @@ fun DayRoute(
 fun DayScreen(
     state: DayUiState,
     onBack: () -> Unit,
-    onOpenNotes: () -> Unit,
+    onOpenNote: () -> Unit,
     onToggleTask: (TaskEntity, Boolean, String?) -> Unit,
     onSaveTask: (TaskEntity?, TaskFormData) -> Unit,
     onDeleteTask: (TaskEntity) -> Unit,
     onRestoreTask: (TaskEntity) -> Unit,
+    onAddImage: (Uri) -> Unit = {},
+    onAddFile: (Uri) -> Unit = {},
+    onDeleteAttachment: (AttachmentEntity) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) onAddImage(uri)
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) onAddFile(uri)
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var showAddTask by remember { mutableStateOf(false) }
@@ -241,7 +260,7 @@ fun DayScreen(
                         }
                         Spacer(Modifier.size(10.dp))
                         Button(
-                            onClick = onOpenNotes,
+                            onClick = onOpenNote,
                             shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = UpgradeColors.Blue.copy(alpha = 0.16f),
@@ -259,36 +278,14 @@ fun DayScreen(
 
             item {
                 DashboardCard {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text(
-                            text = "اتچ‌ها",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = UpgradeColors.Text,
+                    Box(modifier = Modifier.padding(14.dp)) {
+                        AttachmentsSection(
+                            attachments = state.attachments,
+                            filesDir = context.filesDir,
+                            onAddImage = { imagePicker.launch("image/*") },
+                            onAddFile = { filePicker.launch("*/*") },
+                            onDelete = onDeleteAttachment,
                         )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 10.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(UpgradeColors.Background)
-                                .border(1.dp, UpgradeColors.Border, RoundedCornerShape(10.dp))
-                                .padding(vertical = 18.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "بعداً",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = UpgradeColors.TextMuted,
-                                )
-                                Text(
-                                    text = "افزودن عکس و فایل در قدم‌های بعد",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = UpgradeColors.TextMuted,
-                                    modifier = Modifier.padding(top = 2.dp),
-                                )
-                            }
-                        }
                     }
                 }
             }

@@ -19,6 +19,9 @@ interface AttachmentDao {
     @Query("SELECT * FROM attachments WHERE id = :id AND deletedAt IS NULL")
     suspend fun getById(id: Long): AttachmentEntity?
 
+    @Query("SELECT * FROM attachments WHERE dailyNoteId = :noteId AND deletedAt IS NULL ORDER BY createdAt ASC")
+    suspend fun getByNote(noteId: Long): List<AttachmentEntity>
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(attachment: AttachmentEntity): Long
 

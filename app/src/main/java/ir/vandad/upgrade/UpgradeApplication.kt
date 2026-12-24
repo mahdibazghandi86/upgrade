@@ -3,6 +3,9 @@ package ir.vandad.upgrade
 import android.app.Application
 import ir.vandad.upgrade.data.local.DatabaseProvider
 import ir.vandad.upgrade.data.repository.ActivityRepository
+import ir.vandad.upgrade.data.repository.AttachmentImporter
+import ir.vandad.upgrade.data.repository.AttachmentRepository
+import ir.vandad.upgrade.data.repository.AttachmentStore
 import ir.vandad.upgrade.data.repository.NoteRepository
 import ir.vandad.upgrade.data.repository.ProjectRepository
 import ir.vandad.upgrade.data.repository.TaskRepository
@@ -14,6 +17,7 @@ class UpgradeApplication : Application() {
     val database by lazy { DatabaseProvider.get(this) }
     val settings by lazy { SettingsRepository(this) }
     val reminderScheduler by lazy { ReminderScheduler(this) }
+    val attachmentStore by lazy { AttachmentStore(filesDir) }
     val projectRepository by lazy {
         ProjectRepository(database.projectDao(), database.stageDao(), database.taskDao())
     }
@@ -25,6 +29,18 @@ class UpgradeApplication : Application() {
             reminderScheduler = reminderScheduler,
         )
     }
-    val noteRepository by lazy { NoteRepository(database.dailyNoteDao()) }
+    val attachmentRepository by lazy {
+        AttachmentRepository(database.attachmentDao(), filesDir = filesDir)
+    }
+    val attachmentImporter by lazy {
+        AttachmentImporter(this, attachmentStore, attachmentRepository)
+    }
+    val noteRepository by lazy {
+        NoteRepository(
+            noteDao = database.dailyNoteDao(),
+            attachmentDao = database.attachmentDao(),
+            filesDir = filesDir,
+        )
+    }
     val activityRepository by lazy { ActivityRepository(database.activityDao()) }
 }

@@ -1,5 +1,6 @@
 package ir.vandad.upgrade.ui.day
 
+import ir.vandad.upgrade.data.local.entity.AttachmentEntity
 import ir.vandad.upgrade.data.local.entity.DailyNoteEntity
 import ir.vandad.upgrade.data.local.entity.ProjectEntity
 import ir.vandad.upgrade.data.local.entity.StageEntity
@@ -12,6 +13,7 @@ data class DayUiState(
     val title: String = "",
     val tasks: List<TaskEntity> = emptyList(),
     val note: DailyNoteEntity? = null,
+    val attachments: List<AttachmentEntity> = emptyList(),
     val projects: List<ProjectEntity> = emptyList(),
     val allStages: List<StageEntity> = emptyList(),
     val today: LocalDate = LocalDate.now(),

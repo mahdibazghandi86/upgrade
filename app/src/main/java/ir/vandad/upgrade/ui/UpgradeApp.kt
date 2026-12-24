@@ -31,6 +31,8 @@ import ir.vandad.upgrade.ui.calendar.CalendarRoute
 import ir.vandad.upgrade.ui.dashboard.DashboardRoute
 import ir.vandad.upgrade.ui.day.DayRoute
 import ir.vandad.upgrade.ui.navigation.BottomTab
+import ir.vandad.upgrade.ui.notes.NoteEditorRoute
+import ir.vandad.upgrade.ui.notes.NotesRoute
 import ir.vandad.upgrade.ui.project.ProjectDetailRoute
 import ir.vandad.upgrade.ui.screens.PlaceholderScreen
 import ir.vandad.upgrade.ui.screens.SettingsRoute
@@ -39,10 +41,13 @@ import ir.vandad.upgrade.ui.theme.UpgradeColors
 
 const val PROJECT_DETAIL_ROUTE = "project/{projectId}"
 const val DAY_ROUTE = "day/{epochDay}"
+const val NOTE_ROUTE = "note/{epochDay}"
 
 fun projectDetailRoute(projectId: Long): String = "project/$projectId"
 
 fun dayRoute(epochDay: Long): String = "day/$epochDay"
+
+fun noteRoute(epochDay: Long): String = "note/$epochDay"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,7 +59,9 @@ fun UpgradeApp(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val currentTab = BottomTab.entries.firstOrNull { it.route == currentRoute } ?: BottomTab.Dashboard
-    val isDetailRoute = currentRoute == PROJECT_DETAIL_ROUTE || currentRoute == DAY_ROUTE
+    val isDetailRoute = currentRoute == PROJECT_DETAIL_ROUTE ||
+        currentRoute == DAY_ROUTE ||
+        currentRoute == NOTE_ROUTE
 
     // A reminder notification opens the day page of its task.
     LaunchedEffect(openDayEpochDay) {
@@ -165,6 +172,12 @@ fun UpgradeApp(
                             },
                         )
 
+                        BottomTab.Notes -> NotesRoute(
+                            onOpenNote = { date ->
+                                navController.navigate(noteRoute(date.toEpochDay()))
+                            },
+                        )
+
                         BottomTab.Tasks -> TasksRoute()
 
                         BottomTab.Settings -> SettingsRoute()
@@ -196,13 +209,18 @@ fun UpgradeApp(
                 DayRoute(
                     epochDay = epochDay,
                     onBack = { navController.popBackStack() },
-                    onOpenNotes = {
-                        navController.navigate(BottomTab.Notes.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onOpenNote = { navController.navigate(noteRoute(epochDay)) },
+                )
+            }
+
+            composable(
+                route = NOTE_ROUTE,
+                arguments = listOf(navArgument("epochDay") { type = NavType.LongType }),
+            ) { entry ->
+                val epochDay = entry.arguments?.getLong("epochDay") ?: return@composable
+                NoteEditorRoute(
+                    epochDay = epochDay,
+                    onBack = { navController.popBackStack() },
                 )
             }
         }
