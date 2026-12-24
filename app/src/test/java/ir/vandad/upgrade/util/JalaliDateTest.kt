@@ -75,4 +75,16 @@ class JalaliDateTest {
     fun invalidJalaliMonthThrows() {
         JalaliConverter.jalaliToGregorian(JalaliDate(1405, 13, 1))
     }
+
+    @Test
+    fun parseJalaliDateText() {
+        val expected = LocalDate.of(2026, 12, 24)
+        assertEquals(expected, parseJalaliDate("1405/10/03"))
+        assertEquals(expected, parseJalaliDate("۱۴۰۵/۱۰/۰۳"))
+        assertEquals(expected, parseJalaliDate("1405-10-3"))
+        assertEquals(null, parseJalaliDate(""))
+        assertEquals(null, parseJalaliDate("1405/13/01"))
+        assertEquals(null, parseJalaliDate("1405/12/30"))
+        assertEquals(null, parseJalaliDate("hello"))
+    }
 }

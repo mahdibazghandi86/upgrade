@@ -52,6 +52,7 @@ import java.time.LocalDate
 @Composable
 fun DashboardRoute(
     onOpenCalendar: (LocalDate) -> Unit = {},
+    onOpenProject: (Long) -> Unit = {},
 ) {
     val viewModel: DashboardViewModel = viewModel(factory = DashboardViewModel.Factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -63,6 +64,7 @@ fun DashboardRoute(
         onArchiveToggle = viewModel::setArchived,
         onDeleteProject = viewModel::deleteProject,
         onOpenCalendar = onOpenCalendar,
+        onOpenProject = onOpenProject,
     )
 }
 
@@ -74,6 +76,7 @@ fun DashboardScreen(
     onArchiveToggle: (ProjectEntity, Boolean) -> Unit,
     onDeleteProject: (ProjectEntity) -> Unit,
     onOpenCalendar: (LocalDate) -> Unit,
+    onOpenProject: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -162,6 +165,7 @@ fun DashboardScreen(
                     ProjectCard(
                         card = card,
                         archived = false,
+                        onOpen = { onOpenProject(card.project.id) },
                         onEdit = { editorProject = card.project },
                         onToggleArchive = { onArchiveToggle(card.project, true) },
                         onDelete = { deleteTarget = card.project },
@@ -175,6 +179,7 @@ fun DashboardScreen(
                     ProjectCard(
                         card = card,
                         archived = true,
+                        onOpen = { onOpenProject(card.project.id) },
                         onEdit = { editorProject = card.project },
                         onToggleArchive = { onArchiveToggle(card.project, false) },
                         onDelete = { deleteTarget = card.project },

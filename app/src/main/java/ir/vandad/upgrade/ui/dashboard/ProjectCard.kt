@@ -2,6 +2,7 @@ package ir.vandad.upgrade.ui.dashboard
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,7 @@ fun DashboardCard(
 fun ProjectCard(
     card: ProjectCardUi,
     archived: Boolean,
+    onOpen: () -> Unit,
     onEdit: () -> Unit,
     onToggleArchive: () -> Unit,
     onDelete: () -> Unit,
@@ -77,7 +79,11 @@ fun ProjectCard(
     val percentText = "${toPersianDigits(progress.percent.toString())}٪"
     var menuExpanded by remember { mutableStateOf(false) }
 
-    DashboardCard(modifier = modifier) {
+    DashboardCard(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onOpen),
+    ) {
         Row(
             modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,

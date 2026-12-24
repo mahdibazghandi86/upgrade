@@ -167,6 +167,19 @@ fun LocalDate.toJalaliPersianString(): String = toJalali().formatPersian()
 fun jalaliToLocalDate(jy: Int, jm: Int, jd: Int): LocalDate =
     JalaliConverter.jalaliToGregorian(JalaliDate(jy, jm, jd))
 
+/**
+ * Parses a Jalali date written as "1405/10/03" or "1405-10-03"
+ * (Latin or Persian digits). Returns null when the text is not a valid date.
+ */
+fun parseJalaliDate(input: String): LocalDate? {
+    val parts = toLatinDigits(input.trim()).split('/', '-', ' ').filter { it.isNotBlank() }
+    if (parts.size != 3) return null
+    val year = parts[0].toIntOrNull() ?: return null
+    val month = parts[1].toIntOrNull() ?: return null
+    val day = parts[2].toIntOrNull() ?: return null
+    return runCatching { JalaliConverter.jalaliToGregorian(JalaliDate(year, month, day)) }.getOrNull()
+}
+
 /** Gregorian epoch day, the form stored in the database. */
 fun LocalDate.toEpochDayLong(): Long = toEpochDay()
 

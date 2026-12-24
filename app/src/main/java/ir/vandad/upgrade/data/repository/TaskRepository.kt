@@ -121,6 +121,11 @@ class TaskRepository(
         }
     }
 
+    /** Moves all tasks of a stage to "no stage" (used when a stage is deleted). */
+    suspend fun clearStage(stageId: Long) {
+        taskDao.clearStage(stageId, now())
+    }
+
     suspend fun softDeleteTask(taskId: Long) {
         taskDao.softDelete(taskId, now())
     }

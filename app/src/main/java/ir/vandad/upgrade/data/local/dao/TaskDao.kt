@@ -40,6 +40,9 @@ interface TaskDao {
     @Query("UPDATE tasks SET sortOrder = :sortOrder, updatedAt = :now WHERE id = :id")
     suspend fun updateSortOrder(id: Long, sortOrder: Int, now: Long)
 
+    @Query("UPDATE tasks SET stageId = NULL, updatedAt = :now WHERE stageId = :stageId")
+    suspend fun clearStage(stageId: Long, now: Long)
+
     @Query("UPDATE tasks SET deletedAt = :now, updatedAt = :now WHERE id = :id")
     suspend fun softDelete(id: Long, now: Long)
 

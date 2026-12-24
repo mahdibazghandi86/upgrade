@@ -20,15 +20,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import ir.vandad.upgrade.ui.dashboard.DashboardRoute
 import ir.vandad.upgrade.ui.navigation.BottomTab
+import ir.vandad.upgrade.ui.project.ProjectDetailRoute
 import ir.vandad.upgrade.ui.screens.PlaceholderScreen
 import ir.vandad.upgrade.ui.screens.SettingsRoute
+import ir.vandad.upgrade.ui.tasks.TasksRoute
 import ir.vandad.upgrade.ui.theme.UpgradeColors
+
+const val PROJECT_DETAIL_ROUTE = "project/{projectId}"
+
+fun projectDetailRoute(projectId: Long): String = "project/$projectId"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,12 +45,13 @@ fun UpgradeApp() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val currentTab = BottomTab.entries.firstOrNull { it.route == currentRoute } ?: BottomTab.Dashboard
+    val isProjectDetail = currentRoute == PROJECT_DETAIL_ROUTE
 
     Scaffold(
         containerColor = UpgradeColors.Background,
         topBar = {
-            // Dashboard has its own header with the add-project button.
-            if (currentTab != BottomTab.Dashboard) {
+            // Dashboard and project detail have their own headers.
+            if (!isProjectDetail && currentTab != BottomTab.Dashboard) {
                 CenterAlignedTopAppBar(
                     title = {
                         Text(
@@ -50,7 +59,7 @@ fun UpgradeApp() {
                             style = MaterialTheme.typography.titleMedium,
                         )
                     },
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = UpgradeColors.Background,
                         titleContentColor = UpgradeColors.Text,
                     ),
@@ -58,48 +67,50 @@ fun UpgradeApp() {
             }
         },
         bottomBar = {
-            Column {
-                HorizontalDivider(color = UpgradeColors.Border)
-                NavigationBar(
-                    containerColor = UpgradeColors.Surface,
-                    contentColor = UpgradeColors.Text,
-                    tonalElevation = androidx.compose.ui.unit.Dp.Hairline,
-                ) {
-                    BottomTab.entries.forEach { tab ->
-                        val selected = tab == currentTab
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (!selected) {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+            if (!isProjectDetail) {
+                Column {
+                    HorizontalDivider(color = UpgradeColors.Border)
+                    NavigationBar(
+                        containerColor = UpgradeColors.Surface,
+                        contentColor = UpgradeColors.Text,
+                        tonalElevation = androidx.compose.ui.unit.Dp.Hairline,
+                    ) {
+                        BottomTab.entries.forEach { tab ->
+                            val selected = tab == currentTab
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    if (!selected) {
+                                        navController.navigate(tab.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
-                                }
-                            },
-                            icon = {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = stringResource(tab.titleRes),
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = stringResource(tab.titleRes),
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = UpgradeColors.Blue,
-                                selectedTextColor = UpgradeColors.Blue,
-                                indicatorColor = UpgradeColors.Blue.copy(alpha = 0.16f),
-                                unselectedIconColor = UpgradeColors.TextMuted,
-                                unselectedTextColor = UpgradeColors.TextMuted,
-                            ),
-                        )
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = stringResource(tab.titleRes),
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(tab.titleRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = UpgradeColors.Blue,
+                                    selectedTextColor = UpgradeColors.Blue,
+                                    indicatorColor = UpgradeColors.Blue.copy(alpha = 0.16f),
+                                    unselectedIconColor = UpgradeColors.TextMuted,
+                                    unselectedTextColor = UpgradeColors.TextMuted,
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -119,7 +130,12 @@ fun UpgradeApp() {
                         BottomTab.Dashboard -> DashboardRoute(
                             // Calendar tab opens the selected day in step 5.
                             onOpenCalendar = { },
+                            onOpenProject = { projectId ->
+                                navController.navigate(projectDetailRoute(projectId))
+                            },
                         )
+
+                        BottomTab.Tasks -> TasksRoute()
 
                         BottomTab.Settings -> SettingsRoute()
 
@@ -129,6 +145,17 @@ fun UpgradeApp() {
                         )
                     }
                 }
+            }
+
+            composable(
+                route = PROJECT_DETAIL_ROUTE,
+                arguments = listOf(navArgument("projectId") { type = NavType.LongType }),
+            ) { entry ->
+                val projectId = entry.arguments?.getLong("projectId") ?: return@composable
+                ProjectDetailRoute(
+                    projectId = projectId,
+                    onBack = { navController.popBackStack() },
+                )
             }
         }
     }
