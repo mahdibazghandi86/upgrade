@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Upgrade</string>
+    <string name="tab_dashboard">داشبورد</string>
+    <string name="tab_calendar">تقویم</string>
+    <string name="tab_notes">نوت‌ها</string>
+    <string name="tab_search">جستجو</string>
+    <string name="tab_settings">تنظیمات</string>
+    <string name="placeholder_hint">این بخش در قدم‌های بعد تکمیل می‌شود.</string>
+</resources>
