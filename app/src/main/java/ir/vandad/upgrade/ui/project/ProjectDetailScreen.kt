@@ -26,6 +26,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -131,6 +133,7 @@ fun ProjectDetailScreen(
     var showEditProject by remember { mutableStateOf(false) }
     var showDeleteProject by remember { mutableStateOf(false) }
     var showAddTask by remember { mutableStateOf(false) }
+    var addTaskStageId by remember { mutableStateOf<Long?>(null) }
     var editTaskTarget by remember { mutableStateOf<TaskEntity?>(null) }
     var reportTaskTarget by remember { mutableStateOf<TaskEntity?>(null) }
     var showAddStage by remember { mutableStateOf(false) }
@@ -320,6 +323,18 @@ fun ProjectDetailScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = UpgradeColors.TextMuted,
                                 )
+                                Spacer(Modifier.height(4.dp))
+                                Button(
+                                    onClick = { showAddTask = true },
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = UpgradeColors.Blue,
+                                        contentColor = UpgradeColors.Background,
+                                    ),
+                                ) {
+                                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("افزودن تسک")
+                                }
                             }
                         }
                     }
@@ -340,6 +355,7 @@ fun ProjectDetailScreen(
                         onMoveDown = { onMoveStage(stageItem.stage, false) },
                         onEdit = { editStageTarget = stageItem.stage },
                         onDelete = { deleteStageTarget = stageItem.stage },
+                        onAddTask = { addTaskStageId = stageItem.stage.id },
                     )
                 }
 
@@ -395,7 +411,7 @@ fun ProjectDetailScreen(
         )
     }
 
-    if (project != null && (showAddTask || editTaskTarget != null)) {
+    if (project != null && (showAddTask || editTaskTarget != null || addTaskStageId != null)) {
         val editing = editTaskTarget
         TaskEditorDialog(
             initial = editing,
@@ -404,14 +420,17 @@ fun ProjectDetailScreen(
             today = state.today,
             initialProjectId = project.id,
             initialDate = state.today,
+            defaultStageId = addTaskStageId,
             onDismiss = {
                 showAddTask = false
                 editTaskTarget = null
+                addTaskStageId = null
             },
             onSave = { form ->
                 onSaveTask(editing, form)
                 showAddTask = false
                 editTaskTarget = null
+                addTaskStageId = null
             },
             onDelete = if (editing != null) {
                 { task ->
@@ -580,6 +599,7 @@ private fun StageCard(
     onMoveDown: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onAddTask: () -> Unit,
 ) {
     val stage = stageItem.stage
     val progress = stageItem.progress
@@ -695,12 +715,24 @@ private fun StageCard(
             Spacer(Modifier.height(4.dp))
 
             if (stageItem.tasks.isEmpty()) {
-                Text(
-                    text = "تسکی در این مرحله نیست",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = UpgradeColors.TextMuted,
-                    modifier = Modifier.padding(vertical = 4.dp),
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "تسکی در این مرحله نیست",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = UpgradeColors.TextMuted,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onAddTask) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(2.dp))
+                        Text("افزودن تسک", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
             } else {
                 stageItem.tasks.forEach { task ->
                     TaskItem(

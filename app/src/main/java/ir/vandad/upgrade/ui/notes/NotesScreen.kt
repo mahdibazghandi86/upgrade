@@ -90,18 +90,35 @@ fun NotesScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 20.dp, vertical = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            Icon(
+                                imageVector = Icons.Rounded.EditNote,
+                                contentDescription = null,
+                                tint = UpgradeColors.Blue,
+                                modifier = Modifier.size(32.dp),
+                            )
                             Text(
                                 text = "هنوز نوتی نداری",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = UpgradeColors.Text,
                             )
                             Text(
-                                text = "با دکمه «نوت امروز» اولین نوت را بنویس.",
+                                text = "اولین نوتت را برای امروز بنویس.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = UpgradeColors.TextMuted,
                             )
+                            Button(
+                                onClick = onOpenToday,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = UpgradeColors.Blue,
+                                    contentColor = UpgradeColors.Background,
+                                ),
+                            ) {
+                                Icon(Icons.Rounded.Today, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("نوشتن نوت امروز")
+                            }
                         }
                     }
                 }
@@ -130,6 +147,8 @@ fun NotesScreen(
                                 text = item.dateTitle,
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = UpgradeColors.Text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = item.snippet,

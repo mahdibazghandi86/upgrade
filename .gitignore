@@ -16,3 +16,6 @@ keystore.properties
 local.properties
 build_log.txt
 .kotlin/
+
+/dist/
+release_log.txt

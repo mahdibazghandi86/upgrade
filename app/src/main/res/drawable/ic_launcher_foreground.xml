@@ -3,8 +3,23 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Upward arrow mark inside the adaptive icon safe zone -->
+    <!-- Progress ring on the dark GitHub-style background -->
     <path
-        android:fillColor="#58A6FF"
-        android:pathData="M54,28 L74,52 H62 V80 H46 V52 H34 Z" />
+        android:strokeColor="#30363D"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M54,32 A22,22 0 1 1 32,54 A22,22 0 1 1 54,32" />
+    <!-- Blue progress arc, about three quarters of the ring -->
+    <path
+        android:strokeColor="#58A6FF"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M54,32 A22,22 0 1 1 32,54" />
+    <!-- Green check mark inside the ring -->
+    <path
+        android:strokeColor="#3FB950"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M44,54.5 L51.5,62 L65,47.5" />
 </vector>

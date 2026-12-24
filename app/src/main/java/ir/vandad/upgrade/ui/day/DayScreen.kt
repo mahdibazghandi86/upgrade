@@ -212,8 +212,22 @@ fun DayScreen(
                                 text = "تسکی برای این روز نیست",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = UpgradeColors.TextMuted,
-                                modifier = Modifier.padding(vertical = 8.dp),
+                                modifier = Modifier.padding(top = 8.dp),
                             )
+                            Spacer(Modifier.size(8.dp))
+                            Button(
+                                onClick = { showAddTask = true },
+                                shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = UpgradeColors.Blue,
+                                    contentColor = UpgradeColors.Background,
+                                ),
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("افزودن تسک", style = MaterialTheme.typography.labelMedium)
+                            }
+                            Spacer(Modifier.size(4.dp))
                         } else {
                             state.tasks.forEach { task ->
                                 val project = task.projectId?.let { id -> state.projects.firstOrNull { it.id == id } }
@@ -349,6 +363,8 @@ private fun DayProjectLabel(project: ProjectEntity) {
             text = project.title,
             style = MaterialTheme.typography.labelSmall,
             color = UpgradeColors.TextMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
