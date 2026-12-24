@@ -12,4 +12,11 @@ object UpgradeColors {
     val Blue = Color(0xFF58A6FF)
     val Green = Color(0xFF3FB950)
     val Red = Color(0xFFF85149)
+
+    // GitHub-style activity grid levels.
+    val ActivityEmpty = Color(0xFF161B22)
+    val ActivityLevel1 = Color(0xFF0E4429)
+    val ActivityLevel2 = Color(0xFF006D32)
+    val ActivityLevel3 = Color(0xFF26A641)
+    val ActivityLevel4 = Color(0xFF39D353)
 }

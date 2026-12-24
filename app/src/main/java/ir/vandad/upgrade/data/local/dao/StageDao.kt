@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface StageDao {
+    @Query("SELECT * FROM stages WHERE deletedAt IS NULL ORDER BY sortOrder ASC, createdAt ASC")
+    fun observeAll(): Flow<List<StageEntity>>
+
     @Query("SELECT * FROM stages WHERE projectId = :projectId AND deletedAt IS NULL ORDER BY sortOrder ASC, createdAt ASC")
     fun observeByProject(projectId: Long): Flow<List<StageEntity>>
 

@@ -24,8 +24,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import ir.vandad.upgrade.ui.dashboard.DashboardRoute
 import ir.vandad.upgrade.ui.navigation.BottomTab
 import ir.vandad.upgrade.ui.screens.PlaceholderScreen
+import ir.vandad.upgrade.ui.screens.SettingsRoute
 import ir.vandad.upgrade.ui.theme.UpgradeColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -39,18 +41,21 @@ fun UpgradeApp() {
     Scaffold(
         containerColor = UpgradeColors.Background,
         topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(currentTab.titleRes),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = UpgradeColors.Background,
-                    titleContentColor = UpgradeColors.Text,
-                ),
-            )
+            // Dashboard has its own header with the add-project button.
+            if (currentTab != BottomTab.Dashboard) {
+                CenterAlignedTopAppBar(
+                    title = {
+                        Text(
+                            text = stringResource(currentTab.titleRes),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                        containerColor = UpgradeColors.Background,
+                        titleContentColor = UpgradeColors.Text,
+                    ),
+                )
+            }
         },
         bottomBar = {
             Column {
@@ -110,10 +115,19 @@ fun UpgradeApp() {
         ) {
             BottomTab.entries.forEach { tab ->
                 composable(tab.route) {
-                    PlaceholderScreen(
-                        title = stringResource(tab.titleRes),
-                        icon = tab.icon,
-                    )
+                    when (tab) {
+                        BottomTab.Dashboard -> DashboardRoute(
+                            // Calendar tab opens the selected day in step 5.
+                            onOpenCalendar = { },
+                        )
+
+                        BottomTab.Settings -> SettingsRoute()
+
+                        else -> PlaceholderScreen(
+                            title = stringResource(tab.titleRes),
+                            icon = tab.icon,
+                        )
+                    }
                 }
             }
         }

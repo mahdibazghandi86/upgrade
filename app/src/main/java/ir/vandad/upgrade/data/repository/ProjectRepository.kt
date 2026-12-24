@@ -27,6 +27,8 @@ class ProjectRepository(
 
     fun observeStages(projectId: Long): Flow<List<StageEntity>> = stageDao.observeByProject(projectId)
 
+    fun observeAllStages(): Flow<List<StageEntity>> = stageDao.observeAll()
+
     fun observeProgress(projectId: Long): Flow<ProjectProgress> =
         combine(
             stageDao.observeByProject(projectId),
