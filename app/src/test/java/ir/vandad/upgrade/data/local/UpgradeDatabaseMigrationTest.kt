@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import ir.vandad.upgrade.data.local.entity.TaskEntity
 import ir.vandad.upgrade.data.model.Priority
+import ir.vandad.upgrade.data.model.ReminderMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -19,25 +20,29 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * Builds a real version 1 database from the exported Room schema, opens it
- * with Room at version 2 and the 1 -> 2 migration, and checks that old rows
- * are kept and the new reportRequired column works.
+ * Builds real old databases from the exported Room schemas, opens them with the
+ * current Room version and migrations, and checks that old rows are kept and the
+ * new columns work.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class UpgradeDatabaseMigrationTest {
 
     @Test
-    fun migrate1To2KeepsRowsAndAddsReportRequired() {
-        runBlocking { migrate() }
+    fun migrate1To3KeepsRowsAndAddsReportRequiredAndReminderFields() {
+        runBlocking { migrateFrom(version = 1, dbName = "migration-1-3.db") }
     }
 
-    private suspend fun migrate() {
+    @Test
+    fun migrate2To3KeepsRowsAndAddsReminderMode() {
+        runBlocking { migrateFrom(version = 2, dbName = "migration-2-3.db") }
+    }
+
+    private suspend fun migrateFrom(version: Int, dbName: String) {
         val context = RuntimeEnvironment.getApplication()
-        val dbName = "migration-test.db"
         context.deleteDatabase(dbName)
 
-        val schema = JSONObject(readSchemaV1()).getJSONObject("database")
+        val schema = JSONObject(readSchema(version)).getJSONObject("database")
         val dbFile = context.getDatabasePath(dbName).apply { parentFile?.mkdirs() }
         val sqlite = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
         val entities = schema.getJSONArray("entities")
@@ -56,24 +61,36 @@ class UpgradeDatabaseMigrationTest {
         sqlite.execSQL(
             "INSERT OR REPLACE INTO room_master_table (id, identity_hash) VALUES(42, '${schema.getString("identityHash")}')",
         )
+        val reportColumn = if (version >= 2) "reportRequired, " else ""
+        val reportValue = if (version >= 2) "0, " else ""
         sqlite.execSQL(
             """
             INSERT INTO tasks (id, title, description, dueDateEpochDay, reminderAtMillis, priority, isCompleted,
-                projectId, stageId, report, completedAtMillis, sortOrder, createdAt, updatedAt, deletedAt,
+                projectId, stageId, report, ${reportColumn}completedAtMillis, sortOrder, createdAt, updatedAt, deletedAt,
                 recurrence_type, recurrence_weekdaysMask, recurrence_endEpochDay)
             VALUES (7, 'تسک قدیمی', 'شرح قدیمی', 20770, 1766500000000, 'HIGH', 0,
-                NULL, NULL, NULL, NULL, 0, 1, 1, NULL, 'NONE', 0, NULL)
+                NULL, NULL, NULL, ${reportValue}NULL, 0, 1, 1, NULL, 'NONE', 0, NULL)
             """.trimIndent(),
         )
-        sqlite.version = 1
+        // A second old task without any reminder.
+        sqlite.execSQL(
+            """
+            INSERT INTO tasks (id, title, description, dueDateEpochDay, reminderAtMillis, priority, isCompleted,
+                projectId, stageId, report, ${reportColumn}completedAtMillis, sortOrder, createdAt, updatedAt, deletedAt,
+                recurrence_type, recurrence_weekdaysMask, recurrence_endEpochDay)
+            VALUES (8, 'تسک بی‌یادآوری', '', NULL, NULL, 'LOW', 0,
+                NULL, NULL, NULL, ${reportValue}NULL, 0, 1, 1, NULL, 'NONE', 0, NULL)
+            """.trimIndent(),
+        )
+        sqlite.version = version
         sqlite.close()
 
         val db = Room.databaseBuilder(context, UpgradeDatabase::class.java, dbName)
-            .addMigrations(UpgradeDatabase.MIGRATION_1_2)
+            .addMigrations(UpgradeDatabase.MIGRATION_1_2, UpgradeDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
 
-        // Old row is kept and the new column has its default value.
+        // Old rows are kept.
         val oldTask = db.taskDao().getById(7)
         assertNotNull(oldTask)
         assertEquals("تسک قدیمی", oldTask!!.title)
@@ -81,28 +98,40 @@ class UpgradeDatabaseMigrationTest {
         assertEquals(20770L, oldTask.dueDateEpochDay)
         assertEquals(1766500000000L, oldTask.reminderAtMillis)
         assertFalse(oldTask.reportRequired)
+        // A task that had a reminder time becomes a one-time reminder.
+        assertEquals(ReminderMode.ONCE, oldTask.reminderMode)
+        assertEquals("", oldTask.reminderTimes)
 
-        // New column accepts true and is read back.
+        val noReminder = db.taskDao().getById(8)!!
+        assertEquals(ReminderMode.NONE, noReminder.reminderMode)
+        assertEquals("", noReminder.reminderTimes)
+
+        // New columns accept values and are read back.
         val newId = db.taskDao().insert(
             TaskEntity(
                 title = "تسک جدید",
                 reportRequired = true,
+                reminderMode = ReminderMode.MULTIPLE,
+                reminderTimes = "540,840",
                 createdAt = 2,
                 updatedAt = 2,
             ),
         )
-        assertTrue(db.taskDao().getById(newId)!!.reportRequired)
-        assertEquals(2, db.taskDao().observeAll().first().size)
+        val saved = db.taskDao().getById(newId)!!
+        assertTrue(saved.reportRequired)
+        assertEquals(ReminderMode.MULTIPLE, saved.reminderMode)
+        assertEquals("540,840", saved.reminderTimes)
+        assertEquals(3, db.taskDao().observeAll().first().size)
 
         db.close()
         context.deleteDatabase(dbName)
     }
 
-    private fun readSchemaV1(): String {
-        val relative = "schemas/ir.vandad.upgrade.data.local.UpgradeDatabase/1.json"
+    private fun readSchema(version: Int): String {
+        val relative = "schemas/ir.vandad.upgrade.data.local.UpgradeDatabase/$version.json"
         val candidates = listOf(File(relative), File("app/$relative"))
         val file = candidates.firstOrNull { it.exists() }
-            ?: error("Schema 1.json not found in: ${candidates.map { it.absolutePath }}")
+            ?: error("Schema $version.json not found in: ${candidates.map { it.absolutePath }}")
         return file.readText()
     }
 }

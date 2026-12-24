@@ -27,7 +27,7 @@ import ir.vandad.upgrade.data.local.entity.TaskEntity
         AttachmentEntity::class,
         ActivityEntryEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -46,6 +46,18 @@ abstract class UpgradeDatabase : RoomDatabase() {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE tasks ADD COLUMN reportRequired INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /**
+         * Adds the reminder mode and the list of reminder times.
+         * Old tasks with a reminder time become a one-time reminder. No data is removed.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN reminderMode TEXT NOT NULL DEFAULT 'NONE'")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN reminderTimes TEXT NOT NULL DEFAULT ''")
+                db.execSQL("UPDATE tasks SET reminderMode = 'ONCE' WHERE reminderAtMillis IS NOT NULL")
             }
         }
     }

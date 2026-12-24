@@ -24,9 +24,9 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Renders the note editor in preview mode with sample text and attachments
- * on the JVM (Robolectric) and writes screenshots/note_editor.jpg.
- * Not part of the app.
+ * Renders the note editor in preview and write mode with mixed Persian/English
+ * sample text on the JVM (Robolectric) and writes screenshots/note_editor.jpg
+ * and screenshots/note_editor_edit.jpg. Not part of the app.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -44,6 +44,8 @@ class NoteEditorScreenshotTest {
 
         امروز **مشتق** و *انتگرال* را مرور کردم و تمرین `صفحه ۴۲` را حل کردم.
 
+        Review chapter one: limits and continuity در ۳۰ دقیقه.
+
         - مرور فرمول‌های مشتق
         - [x] حل تمرین ۱
         - [ ] حل تمرین ۲
@@ -53,15 +55,14 @@ class NoteEditorScreenshotTest {
         1. اول تعریف
         2. بعد مثال
 
-        ```
+        ```kotlin
         fun f(x: Int) = x * x
         ```
 
         [جزوه کامل](https://example.com)
     """.trimIndent()
 
-    @Test
-    fun noteEditorPreviewWithSampleData() {
+    private fun sampleState(): NoteEditorUiState {
         val filesDir = composeRule.activity.filesDir
         val imageFile = File(filesDir, "attachments/1/photo.png").apply { parentFile?.mkdirs() }
         val image = Bitmap.createBitmap(240, 160, Bitmap.Config.ARGB_8888)
@@ -70,7 +71,7 @@ class NoteEditorScreenshotTest {
         imageCanvas.drawRect(30f, 40f, 210f, 120f, android.graphics.Paint().apply { color = Color.parseColor("#58A6FF") })
         FileOutputStream(imageFile).use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
-        val state = NoteEditorUiState(
+        return NoteEditorUiState(
             date = today,
             title = today.toPersianDayTitle(),
             text = markdown,
@@ -108,7 +109,20 @@ class NoteEditorScreenshotTest {
             today = today,
             loaded = true,
         )
+    }
 
+    @Test
+    fun noteEditorPreviewWithSampleData() {
+        renderAndCapture(EditorMode.PREVIEW, "note_editor.jpg")
+    }
+
+    @Test
+    fun noteEditorWriteWithSampleData() {
+        renderAndCapture(EditorMode.WRITE, "note_editor_edit.jpg")
+    }
+
+    private fun renderAndCapture(mode: EditorMode, name: String) {
+        val state = sampleState()
         composeRule.setContent {
             UpgradeTheme {
                 NoteEditorScreen(
@@ -116,10 +130,12 @@ class NoteEditorScreenshotTest {
                     onBack = { },
                     onTextChange = { },
                     onSave = { },
-                    initialMode = EditorMode.PREVIEW,
+                    initialMode = mode,
                 )
             }
         }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(500)
         composeRule.waitForIdle()
 
         val view: View = composeRule.activity.window.decorView
@@ -141,7 +157,7 @@ class NoteEditorScreenshotTest {
         )
 
         val dir = File(System.getProperty("screenshot.dir") ?: "screenshots").apply { mkdirs() }
-        val file = File(dir, "note_editor.jpg")
+        val file = File(dir, name)
         FileOutputStream(file).use { out ->
             scaled.compress(Bitmap.CompressFormat.JPEG, 55, out)
         }

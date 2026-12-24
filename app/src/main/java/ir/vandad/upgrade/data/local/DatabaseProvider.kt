@@ -15,7 +15,7 @@ object DatabaseProvider {
                 UpgradeDatabase::class.java,
                 UpgradeDatabase.NAME,
             )
-                .addMigrations(UpgradeDatabase.MIGRATION_1_2)
+                .addMigrations(UpgradeDatabase.MIGRATION_1_2, UpgradeDatabase.MIGRATION_2_3)
                 .build()
                 .also { instance = it }
         }

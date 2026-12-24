@@ -3,52 +3,54 @@
     android:height="110dp"
     android:viewportWidth="250"
     android:viewportHeight="110">
-    <!-- Dark rounded widget card -->
-    <path
-        android:fillColor="#0D1117"
-        android:strokeColor="#30363D"
-        android:strokeWidth="2"
-        android:pathData="M16,1 H234 A15,15 0 0 1 249,16 V94 A15,15 0 0 1 234,109 H16 A15,15 0 0 1 1,94 V16 A15,15 0 0 1 16,1 Z" />
-    <!-- Header icon -->
-    <path
-        android:fillColor="#58A6FF"
-        android:pathData="M215,10 H231 A4,4 0 0 1 235,14 V26 A4,4 0 0 1 231,30 H215 A4,4 0 0 1 211,26 V14 A4,4 0 0 1 215,10 Z" />
-    <path
-        android:fillColor="#0D1117"
-        android:pathData="M223,13 L228,18.5 H225.5 V27 H220.5 V18.5 H218 Z" />
-    <!-- Title and date bars (right to left) -->
-    <path
-        android:fillColor="#E6EDF3"
-        android:pathData="M168,13 H203 A3,3 0 0 1 206,16 A3,3 0 0 1 203,19 H168 A3,3 0 0 1 165,16 A3,3 0 0 1 168,13 Z" />
-    <path
-        android:fillColor="#8B949E"
-        android:pathData="M120,23 H190 A2.5,2.5 0 0 1 192.5,25.5 A2.5,2.5 0 0 1 190,28 H120 A2.5,2.5 0 0 1 117.5,25.5 A2.5,2.5 0 0 1 120,23 Z" />
-    <!-- Task rows with priority dots -->
-    <path
-        android:fillColor="#F85149"
-        android:pathData="M224,40 A4,4 0 1 1 216,40 A4,4 0 1 1 224,40 Z" />
-    <path
-        android:fillColor="#E6EDF3"
-        android:pathData="M150,36 H206 A3,3 0 0 1 209,39 A3,3 0 0 1 206,42 H150 A3,3 0 0 1 147,39 A3,3 0 0 1 150,36 Z" />
-    <path
-        android:fillColor="#F0883E"
-        android:pathData="M224,54 A4,4 0 1 1 216,54 A4,4 0 1 1 224,54 Z" />
-    <path
-        android:fillColor="#E6EDF3"
-        android:pathData="M165,50 H206 A3,3 0 0 1 209,53 A3,3 0 0 1 206,56 H165 A3,3 0 0 1 162,53 A3,3 0 0 1 165,50 Z" />
-    <path
-        android:fillColor="#58A6FF"
-        android:pathData="M224,68 A4,4 0 1 1 216,68 A4,4 0 1 1 224,68 Z" />
-    <path
-        android:fillColor="#E6EDF3"
-        android:pathData="M172,64 H206 A3,3 0 0 1 209,67 A3,3 0 0 1 206,70 H172 A3,3 0 0 1 169,67 A3,3 0 0 1 172,64 Z" />
-    <!-- Add task button -->
+    <!-- Dark rounded widget card with 24dp corners -->
     <path
         android:fillColor="#161B22"
         android:strokeColor="#30363D"
-        android:strokeWidth="1"
-        android:pathData="M12,84 H238 A8,8 0 0 1 246,92 A8,8 0 0 1 238,100 H12 A8,8 0 0 1 4,92 A8,8 0 0 1 12,84 Z" />
+        android:strokeWidth="1.5"
+        android:pathData="M24,1 H226 A23,23 0 0 1 249,24 V86 A23,23 0 0 1 226,109 H24 A23,23 0 0 1 1,86 V24 A23,23 0 0 1 24,1 Z" />
+    <!-- New uptrend icon (green arrow on blue square) -->
     <path
         android:fillColor="#58A6FF"
-        android:pathData="M152,90 H200 A2.5,2.5 0 0 1 202.5,92.5 A2.5,2.5 0 0 1 200,95 H152 A2.5,2.5 0 0 1 149.5,92.5 A2.5,2.5 0 0 1 152,90 Z" />
+        android:pathData="M216,12 H234 A4,4 0 0 1 238,16 V30 A4,4 0 0 1 234,34 H216 A4,4 0 0 1 212,30 V16 A4,4 0 0 1 216,12 Z" />
+    <path
+        android:strokeColor="#0D1117"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M216.5,29.5 L220.5,25.5 L223.5,28 L230,20" />
+    <path
+        android:strokeColor="#0D1117"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M226,20 L230,20 L230,24" />
+    <!-- App title and Jalali date below it -->
+    <path
+        android:fillColor="#E6EDF3"
+        android:pathData="M160,14 H205 A3.5,3.5 0 0 1 208.5,17.5 A3.5,3.5 0 0 1 205,21 H160 A3.5,3.5 0 0 1 156.5,17.5 A3.5,3.5 0 0 1 160,14 Z" />
+    <path
+        android:fillColor="#8B949E"
+        android:pathData="M132,25 H190 A2.5,2.5 0 0 1 192.5,27.5 A2.5,2.5 0 0 1 190,30 H132 A2.5,2.5 0 0 1 129.5,27.5 A2.5,2.5 0 0 1 132,25 Z" />
+    <!-- Divider under the title -->
+    <path
+        android:fillColor="#30363D"
+        android:pathData="M16,38 H234 V39.5 H16 Z" />
+    <!-- Task rows with priority dots -->
+    <path
+        android:fillColor="#F85149"
+        android:pathData="M225,48 A4,4 0 1 1 217,48 A4,4 0 1 1 225,48 Z" />
+    <path
+        android:fillColor="#E6EDF3"
+        android:pathData="M150,44.5 H208 A3.5,3.5 0 0 1 208,51.5 H150 A3.5,3.5 0 0 1 150,44.5 Z" />
+    <path
+        android:fillColor="#58A6FF"
+        android:pathData="M150,56.5 H196 A3.5,3.5 0 0 1 196,63.5 H150 A3.5,3.5 0 0 1 150,56.5 Z" />
+    <!-- Full-width blue rounded add button -->
+    <path
+        android:fillColor="#58A6FF"
+        android:pathData="M28,80 H222 A10,10 0 0 1 232,90 A10,10 0 0 1 222,100 H28 A10,10 0 0 1 18,90 A10,10 0 0 1 28,80 Z" />
+    <path
+        android:fillColor="#0D1117"
+        android:pathData="M145,87 H205 A3,3 0 0 1 205,93 H145 A3,3 0 0 1 145,87 Z" />
 </vector>

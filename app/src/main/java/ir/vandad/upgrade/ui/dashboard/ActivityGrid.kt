@@ -2,6 +2,7 @@ package ir.vandad.upgrade.ui.dashboard
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +67,7 @@ fun ActivityGrid(
     val cellPx = with(density) { CellSize.toPx() }
     val gapPx = with(density) { CellGap.toPx() }
     val strokePx = with(density) { 1.5.dp.toPx() }
+    val cellBorderPx = with(density) { 0.75.dp.toPx() }
     val gridHeight: Dp = CellSize * 7 + CellGap * 6
     val gridWidth: Dp = CellSize * grid.weeks.size + CellGap * (grid.weeks.size - 1)
     val totalHeight: Dp = gridHeight + LabelGap + LabelHeight
@@ -94,15 +96,28 @@ fun ActivityGrid(
 
             grid.weeks.forEachIndexed { weekIndex, week ->
                 week.days.forEachIndexed { dayIndex, day ->
+                    if (day == null) return@forEachIndexed
                     val topLeft = Offset(weekIndex * step, dayIndex * step)
                     val size = Size(cellPx, cellPx)
                     drawRoundRect(
-                        color = if (day == null) Color.Transparent else colors[day.level],
+                        color = colors[day.level],
                         topLeft = topLeft,
                         size = size,
                         cornerRadius = corner,
                     )
-                    if (day != null && day.date.toEpochDay() == selectedEpochDay) {
+                    // A soft border keeps every cell visible on the dark card.
+                    drawRoundRect(
+                        color = if (day.level == 0) {
+                            UpgradeColors.ActivityEmptyBorder
+                        } else {
+                            Color.White.copy(alpha = 0.10f)
+                        },
+                        topLeft = topLeft,
+                        size = size,
+                        cornerRadius = corner,
+                        style = Stroke(width = cellBorderPx),
+                    )
+                    if (day.date.toEpochDay() == selectedEpochDay) {
                         drawRoundRect(
                             color = UpgradeColors.Blue,
                             topLeft = topLeft,
@@ -142,7 +157,8 @@ fun ActivityLegend(modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .size(CellSize)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(color),
+                    .background(color)
+                    .border(0.75.dp, UpgradeColors.ActivityEmptyBorder, RoundedCornerShape(2.dp)),
             )
         }
         Text(

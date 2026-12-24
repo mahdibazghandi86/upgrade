@@ -9,33 +9,38 @@ import ir.vandad.upgrade.data.local.entity.TaskEntity
 
 /**
  * Schedules task reminders with AlarmManager.
- * One stable PendingIntent per task, with the request code taken from the task id.
+ * Every reminder time of a task gets its own alarm and its own PendingIntent,
+ * so several alarms of one task never replace each other.
  */
 class ReminderScheduler(private val context: Context) {
 
     private val alarmManager: AlarmManager? = context.getSystemService(AlarmManager::class.java)
 
     /**
-     * Cancels the old alarm of the task and schedules the next one.
-     * Uses an exact alarm when allowed, and falls back to an inexact alarm otherwise.
+     * Cancels all old alarms of the task and schedules the next alarm of every
+     * time slot. Uses exact alarms when allowed and falls back to inexact alarms otherwise.
      */
     fun schedule(task: TaskEntity, nowMillis: Long = System.currentTimeMillis()) {
-        cancelAlarm(task.id)
-        val triggerAt = ReminderPlanner.nextTrigger(task, nowMillis) ?: return
+        cancelAlarms(task.id)
+        val triggers = ReminderPlanner.nextTriggers(task, nowMillis)
         val manager = alarmManager ?: return
-        val pendingIntent = pendingIntent(task.id)
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || manager.canScheduleExactAlarms()
-        if (canExact) {
-            manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-        } else {
-            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        triggers.forEach { trigger ->
+            val pendingIntent = pendingIntent(task.id, trigger.slot)
+            if (canExact) {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.atMillis, pendingIntent)
+            } else {
+                manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.atMillis, pendingIntent)
+            }
         }
     }
 
-    /** Cancels the alarm and the shown notification of a task. */
+    /** Cancels all alarms and the shown notifications of a task. */
     fun cancel(taskId: Long) {
-        cancelAlarm(taskId)
-        ReminderNotifier.cancel(context, taskId)
+        cancelAlarms(taskId)
+        for (slot in 0 until ReminderPlanner.MAX_TIMES) {
+            ReminderNotifier.cancel(context, ReminderNotifier.notificationId(taskId, slot))
+        }
     }
 
     /** Schedules all tasks again, for example after a reboot or an app update. */
@@ -43,12 +48,18 @@ class ReminderScheduler(private val context: Context) {
         tasks.forEach { schedule(it) }
     }
 
-    private fun cancelAlarm(taskId: Long) {
+    private fun cancelAlarms(taskId: Long) {
+        for (slot in 0 until ReminderPlanner.MAX_TIMES) {
+            cancelAlarm(taskId, slot)
+        }
+    }
+
+    private fun cancelAlarm(taskId: Long, slot: Int) {
         val manager = alarmManager ?: return
         val existing = PendingIntent.getBroadcast(
             context,
-            taskId.toInt(),
-            remindIntent(taskId),
+            requestCode(taskId, slot),
+            remindIntent(taskId, slot),
             PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
         )
         if (existing != null) {
@@ -57,20 +68,25 @@ class ReminderScheduler(private val context: Context) {
         }
     }
 
-    private fun pendingIntent(taskId: Long): PendingIntent = PendingIntent.getBroadcast(
+    private fun pendingIntent(taskId: Long, slot: Int): PendingIntent = PendingIntent.getBroadcast(
         context,
-        taskId.toInt(),
-        remindIntent(taskId),
+        requestCode(taskId, slot),
+        remindIntent(taskId, slot),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun remindIntent(taskId: Long): Intent =
+    private fun remindIntent(taskId: Long, slot: Int): Intent =
         Intent(context, ReminderReceiver::class.java).apply {
             action = ACTION_REMIND
             putExtra(ReminderNotifier.EXTRA_TASK_ID, taskId)
+            putExtra(ReminderNotifier.EXTRA_SLOT, slot)
         }
 
     companion object {
         const val ACTION_REMIND = "ir.vandad.upgrade.action.REMIND"
+
+        /** Stable request code of one alarm: 4 low bits hold the slot (0..15). */
+        fun requestCode(taskId: Long, slot: Int): Int =
+            ((taskId.toInt() and 0x07FFFFFF) shl 4) or (slot and 0x0F)
     }
 }

@@ -13,8 +13,10 @@ object UpgradeColors {
     val Green = Color(0xFF3FB950)
     val Red = Color(0xFFF85149)
 
-    // GitHub-style activity grid levels.
-    val ActivityEmpty = Color(0xFF161B22)
+    // GitHub-style activity grid levels. Empty cells are lighter than the
+    // page background and have a border so all 365 cells stay visible.
+    val ActivityEmpty = Color(0xFF21262D)
+    val ActivityEmptyBorder = Color(0xFF30363D)
     val ActivityLevel1 = Color(0xFF0E4429)
     val ActivityLevel2 = Color(0xFF006D32)
     val ActivityLevel3 = Color(0xFF26A641)

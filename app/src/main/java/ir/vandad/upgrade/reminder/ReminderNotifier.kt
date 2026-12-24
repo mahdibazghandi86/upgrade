@@ -18,7 +18,11 @@ object ReminderNotifier {
     const val CHANNEL_ID = "reminders"
     const val ACTION_OPEN_TASK = "ir.vandad.upgrade.action.OPEN_TASK"
     const val EXTRA_TASK_ID = "ir.vandad.upgrade.extra.TASK_ID"
+    const val EXTRA_SLOT = "ir.vandad.upgrade.extra.REMINDER_SLOT"
     const val EXTRA_EPOCH_DAY = "ir.vandad.upgrade.extra.EPOCH_DAY"
+
+    /** Notification id of one reminder slot; matches the alarm request code. */
+    fun notificationId(taskId: Long, slot: Int): Int = ReminderScheduler.requestCode(taskId, slot)
 
     /** Creates the reminders channel (high importance) if it does not exist yet. */
     fun ensureChannel(context: Context) {
@@ -36,7 +40,7 @@ object ReminderNotifier {
     }
 
     /** Shows a reminder with the task title, and the project name when the task has one. */
-    fun show(context: Context, task: TaskEntity, projectTitle: String?) {
+    fun show(context: Context, task: TaskEntity, projectTitle: String?, slot: Int = 0) {
         ensureChannel(context)
         val dayForOpen = task.dueDateEpochDay ?: LocalDate.now().toEpochDay()
         val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -60,13 +64,13 @@ object ReminderNotifier {
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
         try {
-            NotificationManagerCompat.from(context).notify(task.id.toInt(), builder.build())
+            NotificationManagerCompat.from(context).notify(notificationId(task.id, slot), builder.build())
         } catch (_: SecurityException) {
             // Notification permission was denied. Nothing else to do here.
         }
     }
 
-    fun cancel(context: Context, taskId: Long) {
-        NotificationManagerCompat.from(context).cancel(taskId.toInt())
+    fun cancel(context: Context, notificationId: Int) {
+        NotificationManagerCompat.from(context).cancel(notificationId)
     }
 }

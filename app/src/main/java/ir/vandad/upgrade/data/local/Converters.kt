@@ -5,6 +5,7 @@ import ir.vandad.upgrade.data.model.AttachmentType
 import ir.vandad.upgrade.data.model.Priority
 import ir.vandad.upgrade.data.model.ProgressStyle
 import ir.vandad.upgrade.data.model.RecurrenceType
+import ir.vandad.upgrade.data.model.ReminderMode
 
 /** Room type converters for enums. */
 class Converters {
@@ -25,6 +26,13 @@ class Converters {
 
     @TypeConverter
     fun stringToRecurrenceType(value: String): RecurrenceType = RecurrenceType.valueOf(value)
+
+    @TypeConverter
+    fun reminderModeToString(value: ReminderMode): String = value.name
+
+    @TypeConverter
+    fun stringToReminderMode(value: String): ReminderMode =
+        runCatching { ReminderMode.valueOf(value) }.getOrDefault(ReminderMode.NONE)
 
     @TypeConverter
     fun attachmentTypeToString(value: AttachmentType): String = value.name

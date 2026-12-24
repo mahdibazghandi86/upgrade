@@ -6,8 +6,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -230,13 +232,17 @@ private fun StyleChoice(label: String, selected: Boolean, onClick: () -> Unit) {
         shape = RoundedCornerShape(10.dp),
         color = if (selected) UpgradeColors.Blue.copy(alpha = 0.16f) else UpgradeColors.Surface,
         border = BorderStroke(1.dp, if (selected) UpgradeColors.Blue else UpgradeColors.Border),
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clickable(onClick = onClick),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) UpgradeColors.Blue else UpgradeColors.Text,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) UpgradeColors.Blue else UpgradeColors.Text,
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+            )
+        }
     }
 }

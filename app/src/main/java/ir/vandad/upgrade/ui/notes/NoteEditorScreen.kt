@@ -3,6 +3,7 @@ package ir.vandad.upgrade.ui.notes
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -193,33 +194,45 @@ fun NoteEditorScreen(
                 )
             }
 
-            if (mode == EditorMode.WRITE) {
-                MarkdownToolbar(
-                    onAction = { action ->
-                        val updated = applyMarkup(value, action)
-                        editorValue = updated
-                        onTextChange(updated.text)
-                    },
-                )
-                OutlinedTextField(
-                    value = value,
-                    onValueChange = { newValue ->
-                        editorValue = newValue
-                        onTextChange(newValue.text)
-                    },
-                    placeholder = { Text("نوت این روز را اینجا بنویس...") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 240.dp),
-                    shape = RoundedCornerShape(12.dp),
-                )
-            } else {
-                DashboardCard {
-                    Box(modifier = Modifier.padding(14.dp)) {
-                        MarkdownPreview(
-                            markdown = value.text,
-                            modifier = Modifier.fillMaxWidth(),
+            Crossfade(targetState = mode, label = "noteMode") { currentMode ->
+                if (currentMode == EditorMode.WRITE) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MarkdownToolbar(
+                            onAction = { action ->
+                                val updated = applyMarkup(value, action)
+                                editorValue = updated
+                                onTextChange(updated.text)
+                            },
                         )
+                        DashboardCard {
+                            Box(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                ObsidianEditor(
+                                    value = value,
+                                    onValueChange = { newValue ->
+                                        editorValue = newValue
+                                        onTextChange(newValue.text)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    DashboardCard {
+                        Box(modifier = Modifier.padding(16.dp)) {
+                            MarkdownPreview(
+                                markdown = value.text,
+                                modifier = Modifier.fillMaxWidth(),
+                                onToggleCheckbox = { lineIndex ->
+                                    val toggled = toggleCheckboxLine(value.text, lineIndex)
+                                    if (toggled != null) {
+                                        val updated = TextFieldValue(toggled, TextRange(toggled.length))
+                                        editorValue = updated
+                                        onTextChange(toggled)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }

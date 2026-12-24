@@ -3,16 +3,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Single-color version for themed icons (Android 13+) -->
+    <!-- Single-color uptrend arrow for themed icons (Android 13+) -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="7"
-        android:strokeLineCap="round"
-        android:pathData="M54,32 A22,22 0 1 1 32,54 A22,22 0 1 1 54,32" />
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="6.5"
+        android:strokeWidth="7.5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M44,54.5 L51.5,62 L65,47.5" />
+        android:pathData="M32,72 L46,58 L56,64 L76,40" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="7.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M60,40 L76,40 L76,56" />
 </vector>

@@ -149,6 +149,8 @@ class SearchViewModel(
                     description = form.description,
                     dueDateEpochDay = form.dueDate?.toEpochDay(),
                     reminderAtMillis = form.reminderAtMillis,
+                    reminderMode = form.reminderMode,
+                    reminderTimes = form.reminderTimes,
                     priority = form.priority,
                     projectId = form.projectId,
                     stageId = form.stageId,

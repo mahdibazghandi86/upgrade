@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -44,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import ir.vandad.upgrade.data.local.entity.TaskEntity
 import ir.vandad.upgrade.data.model.Priority
 import ir.vandad.upgrade.data.model.RecurrenceType
+import ir.vandad.upgrade.data.model.ReminderMode
 import ir.vandad.upgrade.ui.theme.UpgradeColors
 import ir.vandad.upgrade.util.epochDayToLocalDate
 import ir.vandad.upgrade.util.toJalali
@@ -66,6 +69,14 @@ fun priorityColor(priority: Priority): Color = when (priority) {
 
 fun jalaliDayLabel(date: LocalDate): String = toPersianDigits(date.toJalali().format())
 
+/** Short Persian name of a reminder mode, used as the icon label beside a task. */
+fun reminderModeLabel(mode: ReminderMode): String = when (mode) {
+    ReminderMode.NONE -> "بدون یادآوری"
+    ReminderMode.ONCE -> "یادآوری یک بار"
+    ReminderMode.DAILY -> "یادآوری هر روز"
+    ReminderMode.MULTIPLE -> "یادآوری چند بار در روز"
+}
+
 /** Rounded selectable chip used for filters and choices. */
 @Composable
 fun ChoiceChip(
@@ -78,14 +89,18 @@ fun ChoiceChip(
         shape = RoundedCornerShape(10.dp),
         color = if (selected) UpgradeColors.Blue.copy(alpha = 0.16f) else UpgradeColors.Surface,
         border = BorderStroke(1.dp, if (selected) UpgradeColors.Blue else UpgradeColors.Border),
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clickable(onClick = onClick),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) UpgradeColors.Blue else UpgradeColors.Text,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) UpgradeColors.Blue else UpgradeColors.Text,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        }
     }
 }
 
@@ -112,28 +127,36 @@ fun TaskItem(
             .fillMaxWidth()
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        // The visible circle is 24dp; the touch area is 48dp as Android guidelines require.
         Box(
             modifier = Modifier
-                .size(26.dp)
+                .size(48.dp)
                 .clip(CircleShape)
-                .background(if (task.isCompleted) UpgradeColors.Green else Color.Transparent)
-                .border(
-                    width = 1.5.dp,
-                    color = if (task.isCompleted) UpgradeColors.Green else UpgradeColors.TextMuted,
-                    shape = CircleShape,
-                )
                 .clickable(onClick = onToggle),
             contentAlignment = Alignment.Center,
         ) {
-            if (task.isCompleted) {
-                Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = "برگرداندن به انجام‌نشده",
-                    tint = UpgradeColors.Background,
-                    modifier = Modifier.size(16.dp),
-                )
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(if (task.isCompleted) UpgradeColors.Green else Color.Transparent)
+                    .border(
+                        width = 1.5.dp,
+                        color = if (task.isCompleted) UpgradeColors.Green else UpgradeColors.TextMuted,
+                        shape = CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (task.isCompleted) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = "برگرداندن به انجام‌نشده",
+                        tint = UpgradeColors.Background,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
         }
 
@@ -189,6 +212,14 @@ fun TaskItem(
                         modifier = Modifier.size(13.dp),
                     )
                 }
+                if (task.reminderMode != ReminderMode.NONE && task.reminderAtMillis != null) {
+                    Icon(
+                        imageVector = Icons.Rounded.Notifications,
+                        contentDescription = reminderModeLabel(task.reminderMode),
+                        tint = UpgradeColors.Blue,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
                 if (task.reportRequired || !task.report.isNullOrBlank()) {
                     val hasReport = !task.report.isNullOrBlank()
                     Icon(
@@ -205,7 +236,6 @@ fun TaskItem(
         Box {
             IconButton(
                 onClick = { menuExpanded = true },
-                modifier = Modifier.size(36.dp),
             ) {
                 Icon(
                     imageVector = Icons.Rounded.MoreVert,

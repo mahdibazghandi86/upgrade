@@ -20,6 +20,8 @@ sealed interface MarkdownBlock {
         val indent: Int,
         /** null when the item is not a checkbox; true/false for a checkbox item. */
         val checked: Boolean?,
+        /** Zero-based line number of the item in the markdown source, for checkbox toggling. */
+        val sourceLine: Int = -1,
     ) : MarkdownBlock
 
     data class Quote(val text: String) : MarkdownBlock
@@ -112,6 +114,7 @@ fun parseMarkdownBlocks(markdown: String): List<MarkdownBlock> {
                     number = number,
                     indent = indentSpaces / 2,
                     checked = checked,
+                    sourceLine = i,
                 ),
             )
             i++
@@ -127,6 +130,21 @@ fun parseMarkdownBlocks(markdown: String): List<MarkdownBlock> {
     }
     return blocks
 }
+
+/**
+ * Toggles the checkbox of one source line ("- [ ] " <-> "- [x] ").
+ * Returns the new markdown text, or null when the line is not a checkbox line.
+ */
+fun toggleCheckboxLine(markdown: String, lineIndex: Int): String? {
+    val lines = markdown.replace("\r\n", "\n").split("\n").toMutableList()
+    val line = lines.getOrNull(lineIndex) ?: return null
+    val match = CHECKBOX_LINE_REGEX.matchEntire(line) ?: return null
+    val next = if (match.groupValues[2] == " ") "x" else " "
+    lines[lineIndex] = match.groupValues[1] + next + match.groupValues[3]
+    return lines.joinToString("\n")
+}
+
+private val CHECKBOX_LINE_REGEX = Regex("^(\\s*[-*+]\\s+\\[)([ xX])(].*)$")
 
 private val INLINE_REGEX = Regex(
     "`([^`]+)`" +

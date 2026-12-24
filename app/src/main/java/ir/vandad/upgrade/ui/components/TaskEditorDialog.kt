@@ -2,6 +2,7 @@ package ir.vandad.upgrade.ui.components
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -49,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -66,8 +70,10 @@ import ir.vandad.upgrade.data.local.entity.StageEntity
 import ir.vandad.upgrade.data.local.entity.TaskEntity
 import ir.vandad.upgrade.data.model.Priority
 import ir.vandad.upgrade.data.model.RecurrenceType
+import ir.vandad.upgrade.data.model.ReminderMode
 import ir.vandad.upgrade.data.model.TaskRecurrence
 import ir.vandad.upgrade.data.model.weekdayBit
+import ir.vandad.upgrade.reminder.ReminderPlanner
 import ir.vandad.upgrade.ui.calendar.PersianWeekdayLetters
 import ir.vandad.upgrade.ui.calendar.buildMonthWeeks
 import ir.vandad.upgrade.ui.calendar.formatDayNumber
@@ -97,6 +103,8 @@ data class TaskFormData(
     val recurrence: TaskRecurrence,
     val reportRequired: Boolean,
     val reminderAtMillis: Long?,
+    val reminderMode: ReminderMode = ReminderMode.NONE,
+    val reminderTimes: String = "",
 )
 
 private val WeekDaysInOrder: List<DayOfWeek> = listOf(
@@ -137,14 +145,62 @@ class TaskEditorState(
     var stageId by mutableStateOf(initial?.stageId ?: initialStageId)
     var reportRequired by mutableStateOf(initial?.reportRequired ?: false)
 
-    var reminderEnabled by mutableStateOf(initial?.reminderAtMillis != null)
+    var reminderEnabled by mutableStateOf(
+        initial?.reminderAtMillis != null && initial.reminderMode != ReminderMode.NONE,
+    )
 
-    /** Hour and minute of the reminder; the date is the task date. */
+    /** Hour and minute of the single reminder (ONCE and DAILY); the date is the task date. */
     private val initialReminderTime = initial?.reminderAtMillis?.let {
         Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).toLocalTime()
     }
     var reminderHour by mutableIntStateOf(initialReminderTime?.hour ?: 9)
     var reminderMinute by mutableIntStateOf(initialReminderTime?.minute ?: 0)
+
+    /** How the reminder repeats: once, every day or several times a day. */
+    var reminderMode by mutableStateOf(
+        when (initial?.reminderMode) {
+            ReminderMode.DAILY, ReminderMode.MULTIPLE -> initial.reminderMode
+            else -> ReminderMode.ONCE
+        },
+    )
+
+    /** Times of day (minutes since midnight) of a MULTIPLE reminder. Always at least one time. */
+    val reminderTimes = mutableStateListOf<Int>().apply {
+        val saved = if (initial?.reminderMode == ReminderMode.MULTIPLE) {
+            ReminderPlanner.parseTimes(initial.reminderTimes)
+        } else {
+            emptyList()
+        }
+        addAll(saved.ifEmpty { listOf((initialReminderTime?.hour ?: 9) * 60 + (initialReminderTime?.minute ?: 0)) })
+    }
+
+    fun selectReminderMode(mode: ReminderMode) {
+        reminderMode = mode
+        if (mode == ReminderMode.MULTIPLE && reminderTimes.isEmpty()) {
+            reminderTimes.add(reminderHour * 60 + reminderMinute)
+        }
+    }
+
+    fun addReminderTime() {
+        if (reminderTimes.size >= ReminderPlanner.MAX_TIMES) return
+        val last = reminderTimes.lastOrNull() ?: (9 * 60)
+        var candidate = if (last + 60 < 24 * 60) last + 60 else 9 * 60
+        var guard = 0
+        while (candidate in reminderTimes && guard < 24 * 60) {
+            candidate = (candidate + 60) % (24 * 60)
+            guard++
+        }
+        reminderTimes.add(candidate)
+    }
+
+    fun updateReminderTime(index: Int, minuteOfDay: Int) {
+        if (index in reminderTimes.indices) reminderTimes[index] = minuteOfDay
+    }
+
+    /** Removes a time. The last remaining time stays. */
+    fun removeReminderTime(index: Int) {
+        if (reminderTimes.size > 1 && index in reminderTimes.indices) reminderTimes.removeAt(index)
+    }
 
     var recurrenceType by mutableStateOf(
         when (initialRecurrence.type) {
@@ -203,8 +259,19 @@ class TaskEditorState(
             else -> TaskRecurrence(type = RecurrenceType.NONE)
         }
         val reminderDate = dueDate
-        val reminderMillis = if (reminderEnabled && reminderDate != null) {
-            reminderDate.atTime(reminderHour, reminderMinute)
+        val mode = when {
+            !reminderEnabled || reminderDate == null -> ReminderMode.NONE
+            reminderMode == ReminderMode.MULTIPLE -> ReminderMode.MULTIPLE
+            reminderMode == ReminderMode.DAILY -> ReminderMode.DAILY
+            else -> ReminderMode.ONCE
+        }
+        val firstMinute = if (mode == ReminderMode.MULTIPLE) {
+            reminderTimes.firstOrNull() ?: (reminderHour * 60 + reminderMinute)
+        } else {
+            reminderHour * 60 + reminderMinute
+        }
+        val reminderMillis = if (mode != ReminderMode.NONE && reminderDate != null) {
+            reminderDate.atTime(firstMinute / 60, firstMinute % 60)
                 .atZone(ZoneId.systemDefault())
                 .toInstant()
                 .toEpochMilli()
@@ -221,6 +288,8 @@ class TaskEditorState(
             recurrence = recurrence,
             reportRequired = reportRequired,
             reminderAtMillis = reminderMillis,
+            reminderMode = mode,
+            reminderTimes = if (mode == ReminderMode.MULTIPLE) ReminderPlanner.formatTimes(reminderTimes) else "",
         )
     }
 }
@@ -302,6 +371,8 @@ fun TaskEditorCard(
     val projectStages = if (state.projectId == null) emptyList() else stages.filter { it.projectId == state.projectId }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
+    // -1 = single reminder time; 0 and up = index in state.reminderTimes for MULTIPLE.
+    var timePickerIndex by remember { mutableIntStateOf(-1) }
     var showPermissionDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val notificationLauncher = rememberLauncherForActivityResult(
@@ -382,76 +453,215 @@ fun TaskEditorCard(
                     }
                 }
 
-                Row(
+                // Reminder section: on/off, mode and time(s). It sits right after the date
+                // so it is easy to find when a task is created or edited.
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = UpgradeColors.Background,
+                    border = BorderStroke(1.dp, UpgradeColors.Border),
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "یادآوری",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = UpgradeColors.Text,
-                        )
-                        Text(
-                            text = if (state.dueDate == null) {
-                                "اول تاریخ تسک را انتخاب کن."
-                            } else {
-                                "در تاریخ تسک، در ساعت انتخاب‌شده اعلام می‌شود."
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = UpgradeColors.TextMuted,
-                        )
-                    }
-                    Switch(
-                        checked = state.reminderEnabled && state.dueDate != null,
-                        enabled = state.dueDate != null,
-                        onCheckedChange = { checked ->
-                            state.reminderEnabled = checked
-                            if (checked && ReminderPermissions.missing(context).isNotEmpty()) {
-                                showPermissionDialog = true
-                            }
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = UpgradeColors.Background,
-                            checkedTrackColor = UpgradeColors.Blue,
-                            uncheckedThumbColor = UpgradeColors.TextMuted,
-                            uncheckedTrackColor = UpgradeColors.Surface,
-                            uncheckedBorderColor = UpgradeColors.Border,
-                        ),
-                    )
-                }
-                if (state.reminderEnabled && state.dueDate != null) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = UpgradeColors.Background,
-                        border = BorderStroke(1.dp, UpgradeColors.Border),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { showTimePicker = true },
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Notifications,
-                                contentDescription = null,
-                                tint = UpgradeColors.Blue,
-                                modifier = Modifier.size(18.dp),
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(UpgradeColors.Blue.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Notifications,
+                                    contentDescription = null,
+                                    tint = UpgradeColors.Blue,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "یادآوری",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = UpgradeColors.Text,
+                                )
+                                Text(
+                                    text = if (state.dueDate == null) {
+                                        "اول تاریخ تسک را انتخاب کن."
+                                    } else {
+                                        "روی گوشی در زمان انتخاب‌شده خبر می‌دهد."
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = UpgradeColors.TextMuted,
+                                )
+                            }
+                            Switch(
+                                checked = state.reminderEnabled && state.dueDate != null,
+                                enabled = state.dueDate != null,
+                                onCheckedChange = { checked ->
+                                    state.reminderEnabled = checked
+                                    if (checked && ReminderPermissions.missing(context).isNotEmpty()) {
+                                        showPermissionDialog = true
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = UpgradeColors.Background,
+                                    checkedTrackColor = UpgradeColors.Blue,
+                                    uncheckedThumbColor = UpgradeColors.TextMuted,
+                                    uncheckedTrackColor = UpgradeColors.Surface,
+                                    uncheckedBorderColor = UpgradeColors.Border,
+                                ),
                             )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "ساعت یادآوری: ${formatReminderTime(state.reminderHour, state.reminderMinute)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = UpgradeColors.Text,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = "تغییر",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = UpgradeColors.Blue,
-                            )
+                        }
+
+                        AnimatedVisibility(visible = state.reminderEnabled && state.dueDate != null) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    ChoiceChip(
+                                        label = "یک بار",
+                                        selected = state.reminderMode == ReminderMode.ONCE,
+                                        onClick = { state.selectReminderMode(ReminderMode.ONCE) },
+                                    )
+                                    ChoiceChip(
+                                        label = "هر روز",
+                                        selected = state.reminderMode == ReminderMode.DAILY,
+                                        onClick = { state.selectReminderMode(ReminderMode.DAILY) },
+                                    )
+                                    ChoiceChip(
+                                        label = "چند بار در روز",
+                                        selected = state.reminderMode == ReminderMode.MULTIPLE,
+                                        onClick = { state.selectReminderMode(ReminderMode.MULTIPLE) },
+                                    )
+                                }
+
+                                if (state.reminderMode == ReminderMode.MULTIPLE) {
+                                    state.reminderTimes.forEachIndexed { index, minuteOfDay ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = UpgradeColors.Surface,
+                                                border = BorderStroke(1.dp, UpgradeColors.Border),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable {
+                                                        timePickerIndex = index
+                                                        showTimePicker = true
+                                                    },
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Notifications,
+                                                        contentDescription = null,
+                                                        tint = UpgradeColors.Blue,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(
+                                                        text = "ساعت ${formatReminderTime(minuteOfDay / 60, minuteOfDay % 60)}",
+                                                        style = MaterialTheme.typography.bodyMedium,
+                                                        color = UpgradeColors.Text,
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                    Text(
+                                                        text = "تغییر",
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = UpgradeColors.Blue,
+                                                    )
+                                                }
+                                            }
+                                            IconButton(
+                                                onClick = { state.removeReminderTime(index) },
+                                                enabled = state.reminderTimes.size > 1,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.DeleteOutline,
+                                                    contentDescription = "حذف ساعت",
+                                                    tint = if (state.reminderTimes.size > 1) {
+                                                        UpgradeColors.Red
+                                                    } else {
+                                                        UpgradeColors.Border
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+                                    OutlinedButton(
+                                        onClick = { state.addReminderTime() },
+                                        enabled = state.reminderTimes.size < ReminderPlanner.MAX_TIMES,
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, UpgradeColors.Border),
+                                        colors = ButtonDefaults.outlinedButtonColors(contentColor = UpgradeColors.Blue),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("افزودن ساعت", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = UpgradeColors.Surface,
+                                        border = BorderStroke(1.dp, UpgradeColors.Border),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                timePickerIndex = -1
+                                                showTimePicker = true
+                                            },
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Notifications,
+                                                contentDescription = null,
+                                                tint = UpgradeColors.Blue,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                text = "ساعت یادآوری: ${formatReminderTime(state.reminderHour, state.reminderMinute)}",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = UpgradeColors.Text,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                            Text(
+                                                text = "تغییر",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = UpgradeColors.Blue,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                if (state.recurrenceType == RecurrenceType.WEEKLY_DAYS &&
+                                    state.reminderMode != ReminderMode.ONCE
+                                ) {
+                                    Text(
+                                        text = "یادآوری فقط در روزهای انتخاب‌شدهٔ هفته تکرار می‌شود.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = UpgradeColors.TextMuted,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -633,13 +843,23 @@ fun TaskEditorCard(
     }
 
     if (showTimePicker) {
+        val editingIndex = timePickerIndex
+        val initialMinute = if (editingIndex >= 0) {
+            state.reminderTimes.getOrNull(editingIndex) ?: (9 * 60)
+        } else {
+            state.reminderHour * 60 + state.reminderMinute
+        }
         ReminderTimePickerDialog(
-            initialHour = state.reminderHour,
-            initialMinute = state.reminderMinute,
+            initialHour = initialMinute / 60,
+            initialMinute = initialMinute % 60,
             onDismiss = { showTimePicker = false },
             onConfirm = { hour, minute ->
-                state.reminderHour = hour
-                state.reminderMinute = minute
+                if (editingIndex >= 0) {
+                    state.updateReminderTime(editingIndex, hour * 60 + minute)
+                } else {
+                    state.reminderHour = hour
+                    state.reminderMinute = minute
+                }
                 showTimePicker = false
             },
         )
@@ -772,14 +992,18 @@ fun PriorityChip(
         shape = RoundedCornerShape(10.dp),
         color = if (selected) color.copy(alpha = 0.18f) else UpgradeColors.Surface,
         border = BorderStroke(1.dp, if (selected) color else UpgradeColors.Border),
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier
+            .defaultMinSize(minHeight = 48.dp)
+            .clickable(onClick = onClick),
     ) {
-        Text(
-            text = priorityLabel(priority),
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) color else UpgradeColors.Text,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = priorityLabel(priority),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) color else UpgradeColors.Text,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        }
     }
 }
 

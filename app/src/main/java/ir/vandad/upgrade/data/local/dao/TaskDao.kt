@@ -53,8 +53,8 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE dueDateEpochDay = :epochDay AND isCompleted = 0 AND deletedAt IS NULL ORDER BY sortOrder ASC, createdAt ASC")
     suspend fun openTasksForDate(epochDay: Long): List<TaskEntity>
 
-    /** Open tasks that have a reminder time, used to schedule alarms again after boot. */
-    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND isCompleted = 0 AND reminderAtMillis IS NOT NULL")
+    /** Open tasks that have a reminder, used to schedule alarms again after boot. */
+    @Query("SELECT * FROM tasks WHERE deletedAt IS NULL AND isCompleted = 0 AND reminderAtMillis IS NOT NULL AND reminderMode != 'NONE'")
     suspend fun openReminderTasks(): List<TaskEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)

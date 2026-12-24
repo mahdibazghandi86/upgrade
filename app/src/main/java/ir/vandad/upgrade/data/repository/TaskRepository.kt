@@ -7,6 +7,7 @@ import ir.vandad.upgrade.data.local.dao.TaskDao
 import ir.vandad.upgrade.data.local.entity.ActivityEntryEntity
 import ir.vandad.upgrade.data.local.entity.TaskEntity
 import ir.vandad.upgrade.data.model.Priority
+import ir.vandad.upgrade.data.model.ReminderMode
 import ir.vandad.upgrade.data.model.TaskRecurrence
 import ir.vandad.upgrade.reminder.ReminderScheduler
 import ir.vandad.upgrade.util.millisToLocalDate
@@ -48,6 +49,8 @@ class TaskRepository(
         description: String = "",
         dueDate: LocalDate? = null,
         reminderAtMillis: Long? = null,
+        reminderMode: ReminderMode = if (reminderAtMillis != null) ReminderMode.ONCE else ReminderMode.NONE,
+        reminderTimes: String = "",
         priority: Priority = Priority.MEDIUM,
         projectId: Long? = null,
         stageId: Long? = null,
@@ -62,6 +65,8 @@ class TaskRepository(
             description = description,
             dueDateEpochDay = dueDate?.toEpochDay(),
             reminderAtMillis = reminderAtMillis,
+            reminderMode = reminderMode,
+            reminderTimes = reminderTimes,
             priority = priority,
             projectId = projectId,
             stageId = stageId,
@@ -150,6 +155,8 @@ class TaskRepository(
                 )
                 val completedDay = task.completedAtMillis?.let { it.millisToLocalDate().toEpochDay() }
                 if (completedDay != null) adjustActivity(completedDay, -1, time)
+                // Opening the task again turns its reminder back on.
+                taskDao.getById(taskId)?.let { reopened -> reminderScheduler?.schedule(reopened) }
             }
         }
         onTasksChanged()
@@ -196,6 +203,7 @@ class TaskRepository(
     }
 
     suspend fun hardDeleteTask(taskId: Long) {
+        reminderScheduler?.cancel(taskId)
         taskDao.hardDelete(taskId)
         onTasksChanged()
     }

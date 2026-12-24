@@ -24,5 +24,20 @@ enum class RecurrenceType {
     WEEKLY_DAYS,
 }
 
+/** How a task reminds the user. */
+enum class ReminderMode {
+    /** No reminder. */
+    NONE,
+
+    /** One reminder at the task date and the chosen time. */
+    ONCE,
+
+    /** Every day at the chosen time (on task weekdays when the task is weekly). */
+    DAILY,
+
+    /** Several times per day, at the chosen times. */
+    MULTIPLE,
+}
+
 /** Kind of file attached to a note or a task. */
 enum class AttachmentType { IMAGE, FILE }

@@ -6,6 +6,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import ir.vandad.upgrade.data.model.Priority
+import ir.vandad.upgrade.data.model.ReminderMode
 import ir.vandad.upgrade.data.model.TaskRecurrence
 
 /**
@@ -13,6 +14,10 @@ import ir.vandad.upgrade.data.model.TaskRecurrence
  * - [dueDateEpochDay] and the recurrence end date are epoch days (timezone free),
  * - [reminderAtMillis] and [completedAtMillis] are epoch milliseconds.
  *
+ * @property reminderAtMillis anchor date and time of the reminder (due date + first time).
+ * @property reminderMode when and how often the reminder fires.
+ * @property reminderTimes comma separated minutes of day (for example "540,840" for 09:00 and 14:00),
+ *   used when [reminderMode] is [ReminderMode.MULTIPLE].
  * @property report optional completion report text.
  */
 @Entity(
@@ -44,6 +49,8 @@ data class TaskEntity(
     val description: String = "",
     val dueDateEpochDay: Long? = null,
     val reminderAtMillis: Long? = null,
+    val reminderMode: ReminderMode = ReminderMode.ONCE,
+    val reminderTimes: String = "",
     val priority: Priority = Priority.MEDIUM,
     val isCompleted: Boolean = false,
     val projectId: Long? = null,

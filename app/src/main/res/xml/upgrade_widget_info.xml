@@ -6,7 +6,7 @@
     android:minWidth="250dp"
     android:minHeight="110dp"
     android:minResizeWidth="110dp"
-    android:minResizeHeight="40dp"
+    android:minResizeHeight="60dp"
     android:maxResizeWidth="320dp"
     android:maxResizeHeight="320dp"
     android:previewImage="@drawable/widget_preview"

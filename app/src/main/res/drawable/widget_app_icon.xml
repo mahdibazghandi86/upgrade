@@ -3,11 +3,20 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Blue rounded square with the Upgrade arrow, used in the widget header -->
+    <!-- Blue rounded square with the Upgrade uptrend arrow, used in the widget header -->
     <path
         android:fillColor="#58A6FF"
-        android:pathData="M5,0 H19 A5,5 0 0 1 24,5 V19 A5,5 0 0 1 19,24 H5 A5,5 0 0 1 0,19 V5 A5,5 0 0 1 5,0 Z" />
+        android:pathData="M6,0 H18 A6,6 0 0 1 24,6 V18 A6,6 0 0 1 18,24 H6 A6,6 0 0 1 0,18 V6 A6,6 0 0 1 6,0 Z" />
     <path
-        android:fillColor="#0D1117"
-        android:pathData="M12,4.5 L18,11.5 H14.5 V19 H9.5 V11.5 H6 Z" />
+        android:strokeColor="#0D1117"
+        android:strokeWidth="2.1"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M5.5,17.5 L9.5,13.5 L12.5,16 L18.5,8.5" />
+    <path
+        android:strokeColor="#0D1117"
+        android:strokeWidth="2.1"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M14.5,8.5 L18.5,8.5 L18.5,12.5" />
 </vector>
