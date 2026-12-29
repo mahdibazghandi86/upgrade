@@ -19,6 +19,8 @@ class ReminderScheduler(private val context: Context) {
     /**
      * Cancels all old alarms of the task and schedules the next alarm of every
      * time slot. Uses exact alarms when allowed and falls back to inexact alarms otherwise.
+     * Exact alarms fire on time even in Doze; inexact alarms can be delivered up to an
+     * hour late on Android 12+.
      */
     fun schedule(task: TaskEntity, nowMillis: Long = System.currentTimeMillis()) {
         cancelAlarms(task.id)
@@ -28,7 +30,13 @@ class ReminderScheduler(private val context: Context) {
         triggers.forEach { trigger ->
             val pendingIntent = pendingIntent(task.id, trigger.slot)
             if (canExact) {
-                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.atMillis, pendingIntent)
+                try {
+                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.atMillis, pendingIntent)
+                } catch (_: SecurityException) {
+                    // Exact alarm access can be revoked between the check and this call.
+                    // Schedule the reminder anyway, even if it may arrive a little late.
+                    manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.atMillis, pendingIntent)
+                }
             } else {
                 manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger.atMillis, pendingIntent)
             }
